@@ -1,0 +1,4665 @@
+{
+  "issues": [
+    {
+      "id": 121631,
+      "key": "MRW-850",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142912",
+      "epic": "EPIC-1745",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 121632,
+      "key": "MRW-838",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142912",
+      "epic": "EPIC-1745",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134913,
+      "key": "MRW-800",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 107216,
+      "key": "MRW-577",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "140770",
+      "epic": "EPIC-1710",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10206",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 133617,
+      "key": "MRW-779",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142636",
+      "epic": "EPIC-1735",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134685,
+      "key": "MRW-796",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "134686",
+      "epic": "EPIC-1591",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 107134,
+      "key": "MRW-573",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-573",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "127442",
+      "epic": "EPIC-1424",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Done",
+          "statusEntry": {
+            "id": "10106",
+            "name": "Done",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/",
+            "statusCategory": {
+              "id": "3",
+              "key": "done",
+              "colorName": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 101843,
+      "key": "MRW-535",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "101672",
+      "epic": "EPIC-1139",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10212",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 133175,
+      "key": "MRW-769",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-769",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "64399",
+      "epic": "EPIC-1",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "IN UAT",
+          "statusEntry": {
+            "id": "10208",
+            "name": "IN UAT",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 127444,
+      "key": "MRW-694",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 128082,
+      "key": "MRW-705",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "128084",
+      "epic": "EPIC-1445",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 124884,
+      "key": "MRW-669",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-669",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "64399",
+      "epic": "EPIC-1",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "IN UAT",
+          "statusEntry": {
+            "id": "10208",
+            "name": "IN UAT",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 107075,
+      "key": "MRW-572",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-572",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "127442",
+      "epic": "EPIC-1424",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Done",
+          "statusEntry": {
+            "id": "10106",
+            "name": "Done",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/",
+            "statusCategory": {
+              "id": "3",
+              "key": "done",
+              "colorName": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 128932,
+      "key": "MRW-719",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "123904",
+      "epic": "EPIC-1348",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 126416,
+      "key": "MRW-687",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "126420",
+      "epic": "EPIC-1408",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 124883,
+      "key": "MRW-668",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-668",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "64399",
+      "epic": "EPIC-1",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "IN UAT",
+          "statusEntry": {
+            "id": "10208",
+            "name": "IN UAT",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 132884,
+      "key": "MRW-764",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "123904",
+      "epic": "EPIC-1348",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 128925,
+      "key": "MRW-718",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "101672",
+      "epic": "EPIC-1139",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10212",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 132555,
+      "key": "MRW-758",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "123904",
+      "epic": "EPIC-1348",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 135350,
+      "key": "MRW-809",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "126420",
+      "epic": "EPIC-1408",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 128083,
+      "key": "MRW-706",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "128084",
+      "epic": "EPIC-1445",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 2.0,
+          "text": "2"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 130824,
+      "key": "MRW-738",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 127576,
+      "key": "MRW-697",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137444,
+      "key": "MRW-878",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 138285,
+      "key": "MRW-890",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 138456,
+      "key": "MRW-894",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "126420",
+      "epic": "EPIC-1408",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137768,
+      "key": "MRW-884",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 139462,
+      "key": "MRW-911",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "139717",
+      "epic": "EPIC-1691",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10212",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 139489,
+      "key": "MRW-923",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-923",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "UAT Wait",
+          "statusEntry": {
+            "id": "10213",
+            "name": "UAT Wait",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 101845,
+      "key": "MRW-536",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-536",
+      "priorityId": "2",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "101696",
+      "epic": "EPIC-1140",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "InfoSec",
+          "statusEntry": {
+            "id": "10209",
+            "name": "InfoSec",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 140308,
+      "key": "MRW-931",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-931",
+      "priorityId": "10000",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 3.0,
+          "text": "3"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Done",
+          "statusEntry": {
+            "id": "10106",
+            "name": "Done",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/",
+            "statusCategory": {
+              "id": "3",
+              "key": "done",
+              "colorName": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 139715,
+      "key": "MRW-922",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "139717",
+      "epic": "EPIC-1691",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137443,
+      "key": "MRW-877",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "129922",
+      "epic": "EPIC-1478",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 139956,
+      "key": "MRW-927",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-927",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "In Development",
+          "statusEntry": {
+            "id": "10202",
+            "name": "In Development",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 140789,
+      "key": "MRW-956",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 139957,
+      "key": "MRW-928",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-928",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10206",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Dev Hold",
+          "statusEntry": {
+            "id": "10206",
+            "name": "Dev Hold",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "2",
+              "key": "new",
+              "colorName": "default"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 140777,
+      "key": "MRW-954",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141138,
+      "key": "MRW-957",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "141140",
+      "epic": "EPIC-1711",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141139,
+      "key": "MRW-958",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "141140",
+      "epic": "EPIC-1711",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141512,
+      "key": "MRW-962",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "141516",
+      "epic": "EPIC-1718",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141736,
+      "key": "MRW-965",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 2.0,
+          "text": "2"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143062,
+      "key": "MRW-974",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 140765,
+      "key": "MRW-947",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-947",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10200",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Accepted",
+          "statusEntry": {
+            "id": "10200",
+            "name": "Accepted",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "2",
+              "key": "new",
+              "colorName": "default"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 125844,
+      "key": "MRW-683",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-683",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "144266",
+      "epic": "EPIC-1790",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Done",
+          "statusEntry": {
+            "id": "10106",
+            "name": "Done",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/",
+            "statusCategory": {
+              "id": "3",
+              "key": "done",
+              "colorName": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 78283,
+      "key": "MRW-832",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "129387",
+      "epic": "EPIC-1463",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 111675,
+      "key": "MRW-594",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 121633,
+      "key": "MRW-848",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142912",
+      "epic": "EPIC-1745",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 121588,
+      "key": "MRW-827",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142910",
+      "epic": "EPIC-1743",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 121589,
+      "key": "MRW-830",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142910",
+      "epic": "EPIC-1743",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 121590,
+      "key": "MRW-822",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142910",
+      "epic": "EPIC-1743",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 124405,
+      "key": "MRW-952",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "124257",
+      "epic": "EPIC-1362",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 124820,
+      "key": "MRW-820",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142906",
+      "epic": "EPIC-1742",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 124821,
+      "key": "MRW-853",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142906",
+      "epic": "EPIC-1742",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 124822,
+      "key": "MRW-842",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142906",
+      "epic": "EPIC-1742",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 125361,
+      "key": "MRW-836",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "125947",
+      "epic": "EPIC-1399",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 125362,
+      "key": "MRW-831",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "125947",
+      "epic": "EPIC-1399",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 125714,
+      "key": "MRW-826",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142906",
+      "epic": "EPIC-1742",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 125781,
+      "key": "MRW-872",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "125778",
+      "epic": "EPIC-1397",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 126415,
+      "key": "MRW-847",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "126420",
+      "epic": "EPIC-1408",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 128965,
+      "key": "MRW-858",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "129387",
+      "epic": "EPIC-1463",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131107,
+      "key": "MRW-852",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142913",
+      "epic": "EPIC-1746",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131110,
+      "key": "MRW-823",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142913",
+      "epic": "EPIC-1746",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131111,
+      "key": "MRW-845",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142913",
+      "epic": "EPIC-1746",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131282,
+      "key": "MRW-837",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142911",
+      "epic": "EPIC-1744",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131175,
+      "key": "MRW-835",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142911",
+      "epic": "EPIC-1744",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131177,
+      "key": "MRW-825",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142911",
+      "epic": "EPIC-1744",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131427,
+      "key": "MRW-821",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142913",
+      "epic": "EPIC-1746",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131433,
+      "key": "MRW-857",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 132800,
+      "key": "MRW-840",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "126420",
+      "epic": "EPIC-1408",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 133712,
+      "key": "MRW-935",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 133720,
+      "key": "MRW-781",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "133721",
+      "epic": "EPIC-1552",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134013,
+      "key": "MRW-787",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134015,
+      "key": "MRW-788",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134199,
+      "key": "MRW-934",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134684,
+      "key": "MRW-795",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "134686",
+      "epic": "EPIC-1591",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134664,
+      "key": "MRW-907",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "134666",
+      "epic": "EPIC-1587",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 130850,
+      "key": "MRW-739",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-739",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Core"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "UAT Wait",
+          "statusEntry": {
+            "id": "10213",
+            "name": "UAT Wait",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 134702,
+      "key": "MRW-797",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-797",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "101696",
+      "epic": "EPIC-1140",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 2.0,
+          "text": "2"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Core"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "UAT Wait",
+          "statusEntry": {
+            "id": "10213",
+            "name": "UAT Wait",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 134401,
+      "key": "MRW-791",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-791",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10206",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Core"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Dev Hold",
+          "statusEntry": {
+            "id": "10206",
+            "name": "Dev Hold",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "2",
+              "key": "new",
+              "colorName": "default"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 135326,
+      "key": "MRW-829",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "125947",
+      "epic": "EPIC-1399",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 130822,
+      "key": "MRW-737",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 135075,
+      "key": "MRW-808",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "126420",
+      "epic": "EPIC-1408",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 135077,
+      "key": "MRW-817",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "125778",
+      "epic": "EPIC-1397",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 135574,
+      "key": "MRW-851",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "125947",
+      "epic": "EPIC-1399",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 136300,
+      "key": "MRW-854",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10205",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137325,
+      "key": "MRW-876",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142917",
+      "epic": "EPIC-1747",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 107135,
+      "key": "MRW-575",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "133618",
+      "epic": "EPIC-1550",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10206",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137482,
+      "key": "MRW-880",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142917",
+      "epic": "EPIC-1747",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137483,
+      "key": "MRW-881",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142917",
+      "epic": "EPIC-1747",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137544,
+      "key": "MRW-882",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "129387",
+      "epic": "EPIC-1463",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137863,
+      "key": "MRW-885",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142917",
+      "epic": "EPIC-1747",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 138244,
+      "key": "MRW-889",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "136547",
+      "epic": "EPIC-1635",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 140768,
+      "key": "MRW-949",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "140770",
+      "epic": "EPIC-1710",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 140766,
+      "key": "MRW-948",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-948",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": ""
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "New",
+          "statusEntry": {
+            "id": "10204",
+            "name": "New",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "2",
+              "key": "new",
+              "colorName": "default"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 138615,
+      "key": "MRW-896",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 138999,
+      "key": "MRW-909",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 139259,
+      "key": "MRW-910",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "139923",
+      "epic": "EPIC-1698",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 134872,
+      "key": "MRW-798",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-798",
+      "priorityId": "2",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Core"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "IN UAT",
+          "statusEntry": {
+            "id": "10208",
+            "name": "IN UAT",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 134566,
+      "key": "MRW-793",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-793",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "134568",
+      "epic": "EPIC-1586",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Core"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "In Development",
+          "statusEntry": {
+            "id": "10202",
+            "name": "In Development",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "4",
+              "key": "indeterminate",
+              "colorName": "inprogress"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 139843,
+      "key": "MRW-925",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "134686",
+      "epic": "EPIC-1591",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 132249,
+      "key": "MRW-755",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "125947",
+      "epic": "EPIC-1399",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 138926,
+      "key": "MRW-908",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137445,
+      "key": "MRW-879",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "144266",
+      "epic": "EPIC-1790",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10209",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 133350,
+      "key": "MRW-771",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "128084",
+      "epic": "EPIC-1445",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 131537,
+      "key": "MRW-744",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "126420",
+      "epic": "EPIC-1408",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137319,
+      "key": "MRW-873",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 137324,
+      "key": "MRW-875",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 139879,
+      "key": "MRW-926",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "139757",
+      "epic": "EPIC-1694",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 140012,
+      "key": "MRW-929",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "136547",
+      "epic": "EPIC-1635",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141043,
+      "key": "MRW-946",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143941,
+      "key": "MRW-994",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "143940",
+      "epic": "EPIC-1776",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 140772,
+      "key": "MRW-951",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "143940",
+      "epic": "EPIC-1776",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141415,
+      "key": "MRW-960",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "139757",
+      "epic": "EPIC-1694",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10213",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141514,
+      "key": "MRW-963",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "141516",
+      "epic": "EPIC-1718",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 5.0,
+          "text": "5"
+        }
+      },
+      "statusId": "10208",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 141808,
+      "key": "MRW-964",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 142003,
+      "key": "MRW-966",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 142635,
+      "key": "MRW-970",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "142636",
+      "epic": "EPIC-1735",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 142642,
+      "key": "MRW-971",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 142908,
+      "key": "MRW-972",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10203",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143124,
+      "key": "MRW-975",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143126,
+      "key": "MRW-976",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143098,
+      "key": "MRW-977",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "133721",
+      "epic": "EPIC-1552",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143099,
+      "key": "MRW-978",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143212,
+      "key": "MRW-979",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "101696",
+      "epic": "EPIC-1140",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143217,
+      "key": "MRW-980",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143171,
+      "key": "MRW-981",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "128084",
+      "epic": "EPIC-1445",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143245,
+      "key": "MRW-982",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143642,
+      "key": "MRW-983",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 2.0,
+          "text": "2"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143643,
+      "key": "MRW-984",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143644,
+      "key": "MRW-985",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143645,
+      "key": "MRW-986",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 2.0,
+          "text": "2"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143646,
+      "key": "MRW-987",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143647,
+      "key": "MRW-988",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143648,
+      "key": "MRW-989",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143649,
+      "key": "MRW-990",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143650,
+      "key": "MRW-991",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143651,
+      "key": "MRW-992",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 1.0,
+          "text": "1"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 143904,
+      "key": "MRW-993",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10201",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144003,
+      "key": "MRW-995",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "143940",
+      "epic": "EPIC-1776",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144005,
+      "key": "MRW-996",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "143940",
+      "epic": "EPIC-1776",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144115,
+      "key": "MRW-997",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144173,
+      "key": "MRW-998",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144174,
+      "key": "MRW-999",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144225,
+      "key": "MRW-1000",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144287,
+      "key": "MRW-1001",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144329,
+      "key": "MRW-1002",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-1002",
+      "priorityId": "3",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 2.0,
+          "text": "2"
+        }
+      },
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": "Technical Improvements"
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "Done",
+          "statusEntry": {
+            "id": "10106",
+            "name": "Done",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/",
+            "statusCategory": {
+              "id": "3",
+              "key": "done",
+              "colorName": "success"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 144343,
+      "key": "MRW-1003",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 8.0,
+          "text": "8"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144344,
+      "key": "MRW-1004",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10202",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144433,
+      "key": "MRW-1005",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144441,
+      "key": "MRW-1006",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10106",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144600,
+      "key": "MRW-1007",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "144499",
+      "epic": "EPIC-1796",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144601,
+      "key": "MRW-1008",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "144499",
+      "epic": "EPIC-1796",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 144840,
+      "key": "MRW-1009",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145137,
+      "key": "MRW-1010",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10203",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145142,
+      "key": "MRW-1011",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10203",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145243,
+      "key": "MRW-1012",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145249,
+      "key": "MRW-1013",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-1013",
+      "priorityId": "2",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": ""
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "New",
+          "statusEntry": {
+            "id": "10204",
+            "name": "New",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "2",
+              "key": "new",
+              "colorName": "default"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 145250,
+      "key": "MRW-1014",
+      "hidden": false,
+      "typeId": "10001",
+      "summary": "Example issue MRW-1014",
+      "priorityId": "2",
+      "done": false,
+      "assignee": "user-1",
+      "assigneeName": "Test User",
+      "avatarUrl": "https://tracker.example.test/secure/useravatar?ownerId=USER1&avatarId=12500",
+      "hasCustomUserAvatar": true,
+      "epicId": "130472",
+      "epic": "EPIC-1483",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407,
+      "extraFields": [
+        {
+          "id": "customfield_90401",
+          "label": "Delivery Team",
+          "editable": false,
+          "renderer": "html",
+          "html": "Team A"
+        },
+        {
+          "id": "customfield_90409",
+          "label": "Request Category",
+          "editable": false,
+          "renderer": "html",
+          "html": ""
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "editable": false,
+          "renderer": "status",
+          "text": "New",
+          "statusEntry": {
+            "id": "10204",
+            "name": "New",
+            "description": "",
+            "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+            "statusCategory": {
+              "id": "2",
+              "key": "new",
+              "colorName": "default"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 145160,
+      "key": "MRW-1015",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145260,
+      "key": "MRW-1016",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145169,
+      "key": "MRW-1017",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "145170",
+      "epic": "EPIC-1812",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145174,
+      "key": "MRW-1018",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "145176",
+      "epic": "EPIC-1813",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {
+          "value": 13.0,
+          "text": "13"
+        }
+      },
+      "statusId": "10200",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145175,
+      "key": "MRW-1019",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "145176",
+      "epic": "EPIC-1813",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145196,
+      "key": "MRW-1020",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145415,
+      "key": "MRW-1021",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145445,
+      "key": "MRW-1022",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145504,
+      "key": "MRW-1023",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    },
+    {
+      "id": 145519,
+      "key": "MRW-1024",
+      "hidden": true,
+      "done": false,
+      "hasCustomUserAvatar": false,
+      "epicId": "145176",
+      "epic": "EPIC-1813",
+      "estimateStatisticRequired": false,
+      "estimateStatistic": {
+        "statFieldId": "customfield_90110",
+        "statFieldValue": {}
+      },
+      "statusId": "10204",
+      "fixVersions": [],
+      "projectId": 10407
+    }
+  ],
+  "entityData": {
+    "statuses": {
+      "10206": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "Dev Hold",
+        "status": {
+          "id": "10206",
+          "name": "Dev Hold",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "2",
+            "key": "new",
+            "colorName": "default"
+          }
+        }
+      },
+      "10205": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "Rejected",
+        "status": {
+          "id": "10205",
+          "name": "Rejected",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "4",
+            "key": "indeterminate",
+            "colorName": "inprogress"
+          }
+        }
+      },
+      "10106": {
+        "statusUrl": "https://tracker.example.test/",
+        "statusName": "Done",
+        "status": {
+          "id": "10106",
+          "name": "Done",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/",
+          "statusCategory": {
+            "id": "3",
+            "key": "done",
+            "colorName": "success"
+          }
+        }
+      },
+      "10208": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "IN UAT",
+        "status": {
+          "id": "10208",
+          "name": "IN UAT",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "4",
+            "key": "indeterminate",
+            "colorName": "inprogress"
+          }
+        }
+      },
+      "10209": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "InfoSec",
+        "status": {
+          "id": "10209",
+          "name": "InfoSec",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "4",
+            "key": "indeterminate",
+            "colorName": "inprogress"
+          }
+        }
+      },
+      "10200": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "Accepted",
+        "status": {
+          "id": "10200",
+          "name": "Accepted",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "2",
+            "key": "new",
+            "colorName": "default"
+          }
+        }
+      },
+      "10202": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "In Development",
+        "status": {
+          "id": "10202",
+          "name": "In Development",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "4",
+            "key": "indeterminate",
+            "colorName": "inprogress"
+          }
+        }
+      },
+      "10213": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "UAT Wait",
+        "status": {
+          "id": "10213",
+          "name": "UAT Wait",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "4",
+            "key": "indeterminate",
+            "colorName": "inprogress"
+          }
+        }
+      },
+      "10201": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "Confirmed Reject",
+        "status": {
+          "id": "10201",
+          "name": "Confirmed Reject",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "3",
+            "key": "done",
+            "colorName": "success"
+          }
+        }
+      },
+      "10212": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "UAT Sign-Off",
+        "status": {
+          "id": "10212",
+          "name": "UAT Sign-Off",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "4",
+            "key": "indeterminate",
+            "colorName": "inprogress"
+          }
+        }
+      },
+      "10204": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "New",
+        "status": {
+          "id": "10204",
+          "name": "New",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "2",
+            "key": "new",
+            "colorName": "default"
+          }
+        }
+      },
+      "10203": {
+        "statusUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+        "statusName": "In Testing",
+        "status": {
+          "id": "10203",
+          "name": "In Testing",
+          "description": "",
+          "iconUrl": "https://tracker.example.test/images/icons/status_generic.gif",
+          "statusCategory": {
+            "id": "4",
+            "key": "indeterminate",
+            "colorName": "inprogress"
+          }
+        }
+      }
+    },
+    "priorities": {
+      "2": {
+        "priorityName": "High",
+        "priorityUrl": "https://tracker.example.test/images/icons/priorities/high.svg"
+      },
+      "3": {
+        "priorityName": "Medium",
+        "priorityUrl": "https://tracker.example.test/images/icons/priorities/medium.svg"
+      },
+      "10000": {
+        "priorityName": "Critical",
+        "priorityUrl": "https://tracker.example.test/images/icons/priorities/critical.svg"
+      }
+    },
+    "types": {
+      "10001": {
+        "typeUrl": "https://tracker.example.test/images/icons/issuetypes/story.svg",
+        "typeName": "Story"
+      }
+    },
+    "epics": {
+      "142917": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1747",
+          "epicColor": "ghx-label-6",
+          "text": "Example epic"
+        }
+      },
+      "133721": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1552",
+          "epicColor": "ghx-label-13",
+          "text": "Example epic"
+        }
+      },
+      "129387": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1463",
+          "epicColor": "ghx-label-7",
+          "text": "Example epic"
+        }
+      },
+      "130472": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1483",
+          "epicColor": "ghx-label-3",
+          "text": "Example epic"
+        }
+      },
+      "64399": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1",
+          "epicColor": "ghx-label-4",
+          "text": "Example epic"
+        }
+      },
+      "139923": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1698",
+          "epicColor": "ghx-label-9",
+          "text": "Example epic"
+        }
+      },
+      "101672": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1139",
+          "epicColor": "ghx-label-6",
+          "text": "Example epic"
+        }
+      },
+      "145170": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1812",
+          "epicColor": "ghx-label-7",
+          "text": "Example epic"
+        }
+      },
+      "127442": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1424",
+          "epicColor": "ghx-label-5",
+          "text": "Example epic"
+        }
+      },
+      "145176": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1813",
+          "epicColor": "ghx-label-10",
+          "text": "Example epic"
+        }
+      },
+      "144499": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1796",
+          "epicColor": "ghx-label-12",
+          "text": "Example epic"
+        }
+      },
+      "125778": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1397",
+          "epicColor": "ghx-label-10",
+          "text": "Example epic"
+        }
+      },
+      "140770": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1710",
+          "epicColor": "ghx-label-13",
+          "text": "Example epic"
+        }
+      },
+      "143940": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1776",
+          "epicColor": "ghx-label-1",
+          "text": "Example epic"
+        }
+      },
+      "142910": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1743",
+          "epicColor": "ghx-label-8",
+          "text": "Example epic"
+        }
+      },
+      "142912": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1745",
+          "epicColor": "ghx-label-14",
+          "text": "Example epic"
+        }
+      },
+      "142911": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1744",
+          "epicColor": "ghx-label-11",
+          "text": "Example epic"
+        }
+      },
+      "142636": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1735",
+          "epicColor": "ghx-label-5",
+          "text": "Example epic"
+        }
+      },
+      "142913": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1746",
+          "epicColor": "ghx-label-3",
+          "text": "Example epic"
+        }
+      },
+      "134666": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1587",
+          "epicColor": "ghx-label-9",
+          "text": "Example epic"
+        }
+      },
+      "139717": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1691",
+          "epicColor": "ghx-label-4",
+          "text": "Example epic"
+        }
+      },
+      "136547": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1635",
+          "epicColor": "ghx-label-14",
+          "text": "Example epic"
+        }
+      },
+      "142906": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1742",
+          "epicColor": "ghx-label-5",
+          "text": "Example epic"
+        }
+      },
+      "134568": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1586",
+          "epicColor": "ghx-label-8",
+          "text": "Example epic"
+        }
+      },
+      "139757": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1694",
+          "epicColor": "ghx-label-5",
+          "text": "Example epic"
+        }
+      },
+      "134686": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1591",
+          "epicColor": "ghx-label-1",
+          "text": "Example epic"
+        }
+      },
+      "133618": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1550",
+          "epicColor": "ghx-label-7",
+          "text": "Example epic"
+        }
+      },
+      "126420": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1408",
+          "epicColor": "ghx-label-10",
+          "text": "Example epic"
+        }
+      },
+      "128084": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1445",
+          "epicColor": "ghx-label-11",
+          "text": "Example epic"
+        }
+      },
+      "141140": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1711",
+          "epicColor": "ghx-label-2",
+          "text": "Example epic"
+        }
+      },
+      "144266": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1790",
+          "epicColor": "ghx-label-3",
+          "text": "Example epic"
+        }
+      },
+      "124257": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1362",
+          "epicColor": "ghx-label-12",
+          "text": "Example epic"
+        }
+      },
+      "129922": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1478",
+          "epicColor": "ghx-label-9",
+          "text": "Example epic"
+        }
+      },
+      "101696": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1140",
+          "epicColor": "ghx-label-12",
+          "text": "Example epic"
+        }
+      },
+      "141516": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1718",
+          "epicColor": "ghx-label-3",
+          "text": "Example epic"
+        }
+      },
+      "123904": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1348",
+          "epicColor": "ghx-label-5",
+          "text": "Example epic"
+        }
+      },
+      "125947": {
+        "epicField": {
+          "id": "customfield_90104",
+          "label": "Epic",
+          "editable": false,
+          "renderer": "epiclink",
+          "epicKey": "EPIC-1399",
+          "epicColor": "ghx-label-6",
+          "text": "Example epic"
+        }
+      }
+    }
+  },
+  "rankCustomFieldId": 10107,
+  "sprints": [
+    {
+      "id": 1497,
+      "sequence": 1497,
+      "rapidViewId": 88,
+      "name": "Sprint 1",
+      "state": "ACTIVE",
+      "autoStartStop": false,
+      "synced": false,
+      "startDate": "07/Dec/26 12:30 AM",
+      "endDate": "20/Dec/26 11:30 PM",
+      "activatedDate": "07/Dec/26 12:30 AM",
+      "completeDate": "",
+      "canUpdateSprint": false,
+      "canStartStopSprint": false,
+      "canUpdateDates": false,
+      "remoteLinks": [],
+      "daysRemaining": 0,
+      "timeRemaining": {
+        "text": "4 days left",
+        "isFuture": true
+      },
+      "issuesIds": [
+        121631,
+        121632,
+        134913,
+        107216,
+        133617,
+        134685,
+        107134,
+        101843,
+        133175,
+        127444,
+        128082,
+        124884,
+        107075,
+        128932,
+        126416,
+        124883,
+        132884,
+        128925,
+        132555,
+        135350,
+        128083,
+        130824,
+        127576,
+        137444,
+        138285,
+        138456,
+        137768,
+        139462,
+        139489,
+        101845,
+        140308,
+        139715,
+        137443,
+        139956,
+        140789,
+        139957,
+        140777,
+        141138,
+        141139,
+        141512,
+        141736,
+        143062,
+        140765,
+        125844,
+        78283,
+        121633,
+        121588,
+        121589,
+        121590,
+        124820,
+        124821,
+        124822,
+        125361,
+        125362,
+        125714,
+        125781,
+        126415,
+        128965,
+        131107,
+        131110,
+        131111,
+        131282,
+        131175,
+        131177,
+        131427,
+        131433,
+        132800,
+        133712,
+        134684,
+        134664,
+        130850,
+        134702,
+        134401,
+        135326,
+        130822,
+        135075,
+        135077,
+        135574,
+        136300,
+        137325,
+        137482,
+        137483,
+        137544,
+        137863,
+        138244,
+        134872,
+        134566,
+        139843,
+        132249,
+        138926,
+        137445,
+        133350,
+        131537,
+        137319,
+        137324,
+        139879,
+        143941,
+        141415,
+        141514,
+        142003,
+        142908,
+        143642,
+        143643,
+        143644,
+        143645,
+        143646,
+        143647,
+        143648,
+        143649,
+        143650,
+        143651,
+        143904,
+        144287,
+        144329,
+        144343,
+        144344,
+        144433,
+        144441,
+        145137,
+        145142,
+        145174,
+        145445
+      ]
+    }
+  ],
+  "supportsPages": false,
+  "projects": [
+    {
+      "id": 10407,
+      "key": "MRW",
+      "name": "Example Project"
+    }
+  ],
+  "canManageSprints": false,
+  "canCreateIssue": true,
+  "versionData": {
+    "versionsPerProject": {},
+    "canCreateVersion": false,
+    "isLinkToDevStatusVersionAvailable": true
+  },
+  "hasBulkChangePermission": false,
+  "issueArchivingEnabled": true,
+  "emptyFilterBoard": false,
+  "cardColorStrategy": "none"
+}

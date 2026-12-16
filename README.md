@@ -1,0 +1,96 @@
+# Jira automation
+
+Local-only, white-labelled Go application. All deployment/company-specific
+values are read from `config.yaml`; the Go code and tests contain only generic
+placeholders.
+
+No live Jira or mail requests are made by the tests; HTTP calls are behind
+injected clients and tested with fakes. Run the CLIs from this directory:
+
+```bash
+cd jira-testing
+go test ./...
+go build -o /tmp/ccb-monitor ./cmd/ccb-monitor
+go build -o /tmp/uat-dashboard ./cmd/uat-dashboard
+```
+
+## What is here
+
+- `API_CONTRACT.md` — endpoint paths, query params, response shapes and field
+  extraction rules (sanitised placeholders).
+- `config.yaml` — the single configuration file for both commands; this is
+  where all environment-specific values live.
+- `internal/config` — strict YAML loading, defaults, validation, relative-path
+  resolution.
+- `internal/auth` — cookie / bearer token / refresh-token config, TTL
+  (`token_ttl_days`: 30 or 90), expiry check and optional local token store.
+- `internal/jira` — read-only Jira HTTP client for the dashboard, GreenHopper
+  board, and per-issue endpoints. Sends `x-ausername` from `jira.user_id`.
+- `internal/ccb` — dashboard parser, product-order evaluation, threshold
+  notification dedupe, dynamic polling schedule, backoff and state file.
+- `internal/mail` — configurable mail-gateway JSON sender (`x-api-key`,
+  `docType`, templated `jsonPayload`).
+- `internal/uat` — board parsing, In-Development-only per-issue date extraction
+  (Planned/Amended UAT), Friday/weekend lookahead, categories.
+- `internal/report` — self-contained HTML dashboard writer; title comes from
+  `uat.report_title`.
+
+## 1. CCB approval notification (batch)
+
+`ccb-monitor` polls the configured dashboard and computes:
+
+```
+remaining = sum of Submitted counts for products listed before target_product
+            in ccb.ordered_products
+```
+
+- `ccb.ordered_products` is the configured approval order (edit it for your
+  environment).
+- `ccb.target_product` is the product being waited for; optional
+  `ccb.product_aliases` maps board labels to configured product names.
+- When `remaining <= threshold` (default `3`) the monitor sends one mail, with
+  edge-triggered dedupe persisted in `ccb.state_file`. It re-arms if remaining
+  rises above the threshold, and `renotify_after` controls re-sends.
+- Poll interval comes from `ccb.poll.schedule`: hourly while far, 30 min, 15
+  min, 2 min near target, 1 min at target (all configurable). Fetch/parse/mail
+  failures use exponential backoff.
+- `-once` performs one fetch/evaluate/notify cycle and exits (cron-friendly);
+  without it, the command runs until SIGINT/SIGTERM.
+- Mail subject prefix comes from `ccb.subject_prefix` / `mail.subject_prefix`.
+
+## 2. Daily UAT checker (one-shot CLI)
+
+`uat-dashboard` runs once and writes an HTML report (`uat.output_path`):
+
+```bash
+cd jira-testing
+go run ./cmd/uat-dashboard -config config.yaml
+# or with the built binary:
+/tmp/uat-dashboard -config config.yaml
+```
+
+- Fetches the configured GreenHopper board once (`uat.selected_project_key`,
+  `uat.rapid_view_id`). Only issues whose status is exactly
+  `uat.statuses.in_development` get a per-issue call.
+- Per-issue response dates come from the `datesmodule` HTML using configured
+  field ids (`uat.fields.planned_uat`, `uat.fields.amended_uat`). A valid
+  amended date wins; otherwise planned is used.
+- `InfoSec` and `UAT Sign-Off` issues are listed from board data only — no
+  per-issue calls are made for them.
+- Lookahead: tomorrow normally; when today is Friday, Saturday through Monday
+  are included (Thursday naturally covers Friday). Configurable with
+  `uat.weekend_lookahead`.
+- Dashboard title comes from `uat.report_title`.
+- Dashboard sections: UAT Miss, Going to be UAT miss — Due Today, Going to be
+  UAT miss — UAT Window, No UAT Date, InfoSec — Sign-off Required, UAT
+  Sign-Off, and In Development — Fetch Failed.
+
+## Configuration to fill
+
+- `jira.base_url`, `jira.user_id`, and auth (`jira.auth.cookie` or token /
+  refresh token; `token_ttl_days` is 30 or 90).
+- `ccb.filter_id`, `ccb.y_stat_type`, `ccb.ordered_products`,
+  `ccb.target_product`, and `ccb.product_aliases`.
+- `mail.endpoint`, `mail.api_key`, `mail.to_email`, `mail.doc_type` and the
+  exact `mail.payload` fields expected by the mail gateway.
+- `uat.fields.*`, `uat.selected_project_key`, and `uat.report_title`.

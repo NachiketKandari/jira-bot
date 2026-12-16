@@ -1,0 +1,120 @@
+# Jira automation configuration.
+# Both CLIs read this file with --config config.yaml (the default).
+# Fill in your own environment values locally; never commit credentials.
+
+timezone: Asia/Kolkata
+
+jira:
+  base_url: https://jira.example.invalid
+  # Account/employee id sent as x-ausername when present.
+  user_id: ""
+  timeout: 20s
+  user_agent: automation/1.0
+  max_response_bytes: 10485760
+  headers:
+    X-Requested-With: XMLHttpRequest
+  auth:
+    # Session cookies captured from the Jira browser session. Required for live calls.
+    # Put the full Cookie header value here (or use token / refresh_token below).
+    cookie: ""
+    token: ""
+    refresh_token: ""
+    # Token/session lifetime in days: 30 or 90.
+    token_ttl_days: 30
+    # Optional RFC3339 time when the token was issued; used to check expiry.
+    token_issued_at: ""
+    token_store_path: state/auth-token.json
+    refresh_url: ""
+    expiry_skew: 10m
+    cookie_mode: auto   # auto | cookie | token
+
+ccb:
+  dashboard_endpoint: /rest/gadget/1.0/twodimensionalfilterstats/generate
+  filter_id: filter-0
+  x_stat_type: statuses
+  y_stat_type: customfield_0
+  sort_direction: desc
+  sort_by: total
+  number_to_show: 50
+  cache_buster: true
+
+  # Approval order, earliest to latest. The list should end at the product
+  # you are waiting for (the target). Edit this list for your environment.
+  ordered_products:
+    - Product A
+    - Product B
+    - Product C
+    - Product D
+    - MF-FI
+  target_product: MF-FI
+  product_aliases:
+    MRW: MF-FI
+  metric: submitted
+  subject_prefix: "[Alert]"
+  # Send one mail when the remaining submitted count ahead of the target reaches
+  # each threshold.
+  notify_thresholds: [3]
+
+  poll:
+    min_interval: 1m
+    # Remaining = sum of Submitted counts for products ahead of target_product.
+    # The first rule whose max_remaining >= remaining wins.
+    schedule:
+      - max_remaining: 0
+        interval: 1m
+      - max_remaining: 3
+        interval: 2m
+      - max_remaining: 6
+        interval: 15m
+      - max_remaining: 12
+        interval: 30m
+      - max_remaining: 1000000
+        interval: 1h
+
+  error_backoff_initial: 1m
+  error_backoff_max: 15m
+  renotify_after: 4h
+  state_file: state/ccb-monitor.json
+
+mail:
+  # Fill these in with the real mail gateway endpoint/key when ready.
+  endpoint: ""
+  api_key: ""
+  doc_type: NOTIFY
+  timeout: 15s
+  retries: 2
+  to_email: ""
+  subject_prefix: "[Alert]"
+  # The gateway posts {"docType": ..., "jsonPayload": <rendered payload>}.
+  # Available template values: {{.To}}, {{.Subject}}, {{.Body}}, {{.Date}},
+  # {{.FileName}}, {{.Sequence}}, {{.MatchAccount}}.
+  payload:
+    toEmailAddress: "{{.To}}"
+    statementDate: "{{.Date}}"
+    fileName: "{{.FileName}}"
+    customerName: "{{.Subject}}"
+    schemeName: AUTOMATION
+    sequenceNumber: "{{.Sequence}}"
+    matchAccount: "{{.MatchAccount}}"
+    oneTimePassword: "{{.Body}}"
+
+uat:
+  board_endpoint: /rest/greenhopper/1.0/xboard/plan/backlog/data.json
+  rapid_view_id: 88
+  selected_project_key: MRW
+  active_quick_filters: ""   # empty = full board
+  issue_limit: 1000
+  cache_buster: true
+  issue_endpoint: /secure/AjaxIssueAction!default.jspa
+  statuses:
+    in_development: In Development
+    infosec: InfoSec
+    uat_sign_off: UAT Sign-Off
+  fields:
+    planned_uat: customfield_planned_uat
+    amended_uat: customfield_amended_uat
+    infosec_status: customfield_infosec_status
+  weekend_lookahead: true
+  report_title: "Daily UAT Checker"
+  output_path: out/uat-dashboard.html
+  fetch_concurrency: 4

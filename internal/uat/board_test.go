@@ -1,0 +1,114 @@
+package uat
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestParseBoardResolvesStatusesAndDedupes(t *testing.T) {
+	data := []byte(`{
+	  "entityData": {
+	    "statuses": {
+	      "10202": {"statusName": "In Development", "status": {"name": "In Development"}},
+	      "10209": {"status": {"name": "InfoSec"}},
+	      "10212": {"statusName": "UAT Sign-Off"}
+	    }
+	  },
+	  "issues": [
+	    {"key": "MRW-1", "summary": "Visible", "statusId": "10202", "epic": "EPIC-1", "assigneeName": "Alice", "hidden": false, "done": false,
+	     "extraFields": [{"id": "status", "text": "Wrong", "statusEntry": {"name": "Also Wrong"}}]},
+	    {"key": "MRW-2", "summary": "Hidden", "statusId": "10209", "hidden": true, "done": false},
+	    {"key": "MRW-3", "statusId": "99999", "hidden": true, "done": false,
+	     "extraFields": [{"id": "status", "text": "Extra Text", "statusEntry": {"name": "Extra Status"}}]},
+	    {"key": "MRW-4", "statusId": "99998", "hidden": false, "done": false,
+	     "extraFields": [{"id": "status", "text": "Text Fallback"}]},
+	    {"key": "MRW-5", "statusId": "77777", "hidden": true, "done": true},
+	    {"key": "MRW-1", "summary": "Duplicate", "statusId": "10106"}
+	  ]
+	}`)
+	board, err := ParseBoard(data)
+	if err != nil {
+		t.Fatalf("ParseBoard error: %v", err)
+	}
+	if len(board.Issues) != 5 {
+		t.Fatalf("expected 5 deduped issues, got %d", len(board.Issues))
+	}
+	if board.Statuses["10202"] != "In Development" || board.Statuses["10209"] != "InfoSec" || board.Statuses["10212"] != "UAT Sign-Off" {
+		t.Fatalf("unexpected statuses map: %#v", board.Statuses)
+	}
+	if board.Issues[0].Status != "In Development" {
+		t.Errorf("entityData status should win, got %q", board.Issues[0].Status)
+	}
+	if board.Issues[0].Epic != "EPIC-1" || board.Issues[0].AssigneeName != "Alice" {
+		t.Errorf("unexpected metadata: %#v", board.Issues[0])
+	}
+	if board.Issues[1].Status != "InfoSec" || !board.Issues[1].Hidden {
+		t.Errorf("unexpected hidden issue: %#v", board.Issues[1])
+	}
+	if board.Issues[2].Status != "Extra Status" {
+		t.Errorf("expected extraFields statusEntry fallback, got %q", board.Issues[2].Status)
+	}
+	if board.Issues[3].Status != "Text Fallback" {
+		t.Errorf("expected extraFields text fallback, got %q", board.Issues[3].Status)
+	}
+	if board.Issues[4].Status != "Unknown" || !board.Issues[4].Done {
+		t.Errorf("expected Unknown status and done=true, got %#v", board.Issues[4])
+	}
+	if len(board.Warnings) != 1 || !strings.Contains(board.Warnings[0], "MRW-5") {
+		t.Fatalf("expected warning for MRW-5, got %#v", board.Warnings)
+	}
+}
+
+func TestParseBoardErrorsAndEmpty(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		data string
+	}{
+		{"empty", ""},
+		{"whitespace", "  \n\t"},
+		{"malformed", `{"issues": [`},
+		{"not object", `[]`},
+		{"null", `null`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := ParseBoard([]byte(tc.data)); err == nil {
+				t.Fatalf("expected error for %q", tc.data)
+			}
+		})
+	}
+
+	board, err := ParseBoard([]byte(`{"issues": [], "entityData": {"statuses": {}}}`))
+	if err != nil {
+		t.Fatalf("valid empty board error: %v", err)
+	}
+	if len(board.Issues) != 0 {
+		t.Fatalf("expected no issues, got %d", len(board.Issues))
+	}
+}
+
+func TestParseBoardRealFixture(t *testing.T) {
+	data, err := readFixture("board.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	board, err := ParseBoard(data)
+	if err != nil {
+		t.Fatalf("ParseBoard fixture error: %v", err)
+	}
+	if len(board.Issues) == 0 {
+		t.Fatal("expected issues from fixture")
+	}
+	seen := map[string]bool{}
+	for _, issue := range board.Issues {
+		if issue.Status == "" || issue.Status == "Unknown" {
+			t.Errorf("issue %s has unresolved status %q", issue.Key, issue.Status)
+		}
+		if seen[issue.Key] {
+			t.Errorf("duplicate key %s", issue.Key)
+		}
+		seen[issue.Key] = true
+	}
+	if len(board.Statuses) == 0 {
+		t.Error("expected statuses map to be populated")
+	}
+}

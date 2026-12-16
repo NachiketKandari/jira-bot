@@ -1,0 +1,300 @@
+{
+  "filter": {
+    "filterTitle": "Example_Dashboard",
+    "filterUrl": "https://tracker.example.test/issues/?filter=1",
+    "empty": false
+  },
+  "xHeading": "Status",
+  "yHeading": "Product",
+  "totalRows": 13,
+  "firstRow": {
+    "cells": [
+      {
+        "markup": "<span class=\" jira-issue-status-lozenge aui-lozenge jira-issue-status-lozenge-success jira-issue-status-lozenge-done aui-lozenge-subtle jira-issue-status-lozenge-max-width-medium\" data-tooltip=\"&lt;span class=&quot;jira-issue-status-tooltip-title&quot;&gt;Approved&lt;/span&gt;\" title=\"&lt;span class=&quot;jira-issue-status-tooltip-title&quot;&gt;Approved&lt;/span&gt;\" tabindex=\"0\">Approved</span>"
+      },
+      {
+        "markup": "<span class=\" jira-issue-status-lozenge aui-lozenge jira-issue-status-lozenge-inprogress jira-issue-status-lozenge-indeterminate aui-lozenge-subtle jira-issue-status-lozenge-max-width-medium\" data-tooltip=\"&lt;span class=&quot;jira-issue-status-tooltip-title&quot;&gt;Submitted&lt;/span&gt;\" title=\"&lt;span class=&quot;jira-issue-status-tooltip-title&quot;&gt;Submitted&lt;/span&gt;\" tabindex=\"0\">Submitted</span>"
+      },
+      {
+        "markup": "T:"
+      }
+    ]
+  },
+  "rows": [
+    {
+      "cells": [
+        {
+          "markup": "    Alpha\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Alpha+AND+status+%3D+Approved'>2</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Alpha+AND+status+%3D+Submitted'>4</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Alpha'>6</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product B\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+B%22+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+B%22+AND+status+%3D+Submitted'>4</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+B%22'>4</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Beta\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Beta%22+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Beta%22+AND+status+%3D+Submitted'>3</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Beta%22'>3</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Gamma\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Gamma+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Gamma+AND+status+%3D+Submitted'>3</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Gamma'>3</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Delta\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Delta+AND+status+%3D+Approved'>1</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Delta+AND+status+%3D+Submitted'>2</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Delta'>3</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product F\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+F%22+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+F%22+AND+status+%3D+Submitted'>3</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+F%22'>3</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product G\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product G+AND+status+%3D+Approved'>2</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product G+AND+status+%3D+Submitted'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product G'>2</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product H\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product H+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product H+AND+status+%3D+Submitted'>2</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product H'>2</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    MF-FI\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+MF-FI+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+MF-FI+AND+status+%3D+Submitted'>2</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+MF-FI'>2</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product J\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+J%22+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+J%22+AND+status+%3D+Submitted'>2</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+J%22'>2</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product K\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+K%22+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+K%22+AND+status+%3D+Submitted'>1</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+K%22'>1</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product L\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product L+AND+status+%3D+Approved'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product L+AND+status+%3D+Submitted'>1</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+Product L'>1</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "    Product M\n"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+M%22+AND+status+%3D+Approved'>1</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+M%22+AND+status+%3D+Submitted'>0</a>"
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+Product+%3D+%22Product+M%22'>1</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    },
+    {
+      "cells": [
+        {
+          "markup": "Total Unique Issues:",
+          "classes": [
+            "totals"
+          ]
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+status+%3D+Approved'>6</a>",
+          "classes": [
+            "totals"
+          ]
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?jql=project+%3D+%221%22+AND+issuetype+%3D+%22Change+Request%22+AND+status+not+in+%28Dropped%29+AND+Sprint+in+openSprints%28%29+AND+%22Submitted+Date%22+%3C%3D+%222026-12-17+12%3A05%22+AND+status+%3D+Submitted'>27</a>",
+          "classes": [
+            "totals"
+          ]
+        },
+        {
+          "markup": "<a href='https://tracker.example.test/issues/?filter=1'>33</a>",
+          "classes": [
+            "totals"
+          ]
+        }
+      ]
+    }
+  ]
+}
