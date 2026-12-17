@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -124,6 +125,7 @@ type UAT struct {
 	IssueEndpoint      string      `yaml:"issue_endpoint"`
 	Statuses           UATStatuses `yaml:"statuses"`
 	Fields             UATFields   `yaml:"fields"`
+	Scope              UATScope    `yaml:"scope"`
 	WeekendLookahead   bool        `yaml:"weekend_lookahead"`
 	ReportTitle        string      `yaml:"report_title"`
 	OutputPath         string      `yaml:"output_path"`
@@ -137,9 +139,36 @@ type UATStatuses struct {
 }
 
 type UATFields struct {
-	PlannedUAT    string `yaml:"planned_uat"`
-	AmendedUAT    string `yaml:"amended_uat"`
-	InfoSecStatus string `yaml:"infosec_status"`
+	PlannedUAT      string `yaml:"planned_uat"`
+	AmendedUAT      string `yaml:"amended_uat"`
+	InfoSecStatus   string `yaml:"infosec_status"`
+	ActualUAT       string `yaml:"actual_uat"`
+	DeliveryTeam    string `yaml:"delivery_team"`
+	BusinessFeature string `yaml:"business_feature"`
+	RequestCategory string `yaml:"request_category"`
+	Product         string `yaml:"product"`
+}
+
+type UATScope struct {
+	User                UATUserScope      `yaml:"user"`
+	QuickFilters        UATQuickFilters   `yaml:"quick_filters"`
+	ProjectKey          string            `yaml:"project_key"`
+	IssueTypes          []string          `yaml:"issue_types"`
+	DeliveryTeams       []string          `yaml:"delivery_team"`
+	DeliveryTeamAliases map[string]string `yaml:"delivery_team_aliases"`
+	BusinessFeatures    []string          `yaml:"business_feature"`
+	RequestCategories   []string          `yaml:"request_category"`
+	Products            []string          `yaml:"product"`
+}
+
+type UATUserScope struct {
+	AccountID    string `yaml:"account_id"`
+	DisplayName  string `yaml:"display_name"`
+	OnlyMyIssues bool   `yaml:"only_my_issues"`
+}
+
+type UATQuickFilters struct {
+	OnlyMyIssues string `yaml:"only_my_issues"`
 }
 
 // Default returns the configuration used for omitted YAML keys.
@@ -157,9 +186,9 @@ func Default() *Config {
 		},
 		CCB: CCB{
 			DashboardEndpoint: "/rest/gadget/1.0/twodimensionalfilterstats/generate",
-			FilterID:          "filter-0",
+			FilterID:          "filter-15046",
 			XStatType:         "statuses",
-			YStatType:         "customfield_0",
+			YStatType:         "customfield_11423",
 			SortDirection:     "desc",
 			SortBy:            "total",
 			NumberToShow:      50,
@@ -194,7 +223,7 @@ func Default() *Config {
 		UAT: UAT{
 			BoardEndpoint:      "/rest/greenhopper/1.0/xboard/plan/backlog/data.json",
 			RapidViewID:        88,
-			SelectedProjectKey: "PROJECT",
+			SelectedProjectKey: "MRW",
 			IssueLimit:         1000,
 			CacheBuster:        true,
 			IssueEndpoint:      "/secure/AjaxIssueAction!default.jspa",
@@ -204,9 +233,13 @@ func Default() *Config {
 				UATSignOff:    "UAT Sign-Off",
 			},
 			Fields: UATFields{
-				PlannedUAT:    "customfield_planned_uat",
-				AmendedUAT:    "customfield_amended_uat",
-				InfoSecStatus: "customfield_infosec_status",
+				PlannedUAT:      "customfield_10415",
+				AmendedUAT:      "customfield_10416",
+				InfoSecStatus:   "customfield_10435",
+				ActualUAT:       "customfield_10420",
+				DeliveryTeam:    "customfield_10401",
+				BusinessFeature: "customfield_10338",
+				RequestCategory: "customfield_10409",
 			},
 			WeekendLookahead: true,
 			ReportTitle:      "Daily UAT Checker",
@@ -229,6 +262,7 @@ func Load(path string) (*Config, error) {
 	if err := dec.Decode(cfg); err != nil {
 		return nil, fmt.Errorf("parse config %s: %w", path, err)
 	}
+	cfg.normalize()
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -248,6 +282,83 @@ func resolve(base, p string) string {
 	return filepath.Join(base, p)
 }
 
+// normalize trims operator-supplied strings and list/map entries so validation
+// and runtime matching do not depend on accidental surrounding whitespace.
+// Credentials and captured-payload values are intentionally left untouched.
+func (c *Config) normalize() {
+	trim := func(s *string) { *s = strings.TrimSpace(*s) }
+	trim(&c.Timezone)
+	trim(&c.Jira.BaseURL)
+	trim(&c.Jira.UserID)
+	trim(&c.Jira.UserAgent)
+	if len(c.Jira.Headers) > 0 {
+		headers := make(map[string]string, len(c.Jira.Headers))
+		for k, v := range c.Jira.Headers {
+			if nk := strings.TrimSpace(k); nk != "" {
+				headers[nk] = strings.TrimSpace(v)
+			}
+		}
+		c.Jira.Headers = headers
+	}
+	trim(&c.CCB.DashboardEndpoint)
+	trim(&c.CCB.FilterID)
+	trim(&c.CCB.XStatType)
+	trim(&c.CCB.YStatType)
+	trim(&c.CCB.SortDirection)
+	trim(&c.CCB.SortBy)
+	trim(&c.CCB.TargetProduct)
+	trim(&c.CCB.Metric)
+	trim(&c.CCB.SubjectPrefix)
+	trim(&c.CCB.StateFile)
+	normalizeStrings(c.CCB.OrderedProducts)
+	c.CCB.ProductAliases = normalizeAliases(c.CCB.ProductAliases)
+	trim(&c.Mail.Endpoint)
+	trim(&c.UAT.BoardEndpoint)
+	trim(&c.UAT.SelectedProjectKey)
+	trim(&c.UAT.ActiveQuickFilters)
+	trim(&c.UAT.IssueEndpoint)
+	trim(&c.UAT.Statuses.InDevelopment)
+	trim(&c.UAT.Statuses.InfoSec)
+	trim(&c.UAT.Statuses.UATSignOff)
+	trim(&c.UAT.Fields.PlannedUAT)
+	trim(&c.UAT.Fields.AmendedUAT)
+	trim(&c.UAT.Fields.InfoSecStatus)
+	trim(&c.UAT.Fields.ActualUAT)
+	trim(&c.UAT.Fields.DeliveryTeam)
+	trim(&c.UAT.Fields.BusinessFeature)
+	trim(&c.UAT.Fields.RequestCategory)
+	trim(&c.UAT.Fields.Product)
+	trim(&c.UAT.Scope.User.AccountID)
+	trim(&c.UAT.Scope.User.DisplayName)
+	trim(&c.UAT.Scope.QuickFilters.OnlyMyIssues)
+	trim(&c.UAT.Scope.ProjectKey)
+	normalizeStrings(c.UAT.Scope.IssueTypes)
+	normalizeStrings(c.UAT.Scope.DeliveryTeams)
+	c.UAT.Scope.DeliveryTeamAliases = normalizeAliases(c.UAT.Scope.DeliveryTeamAliases)
+	normalizeStrings(c.UAT.Scope.BusinessFeatures)
+	normalizeStrings(c.UAT.Scope.RequestCategories)
+	normalizeStrings(c.UAT.Scope.Products)
+	trim(&c.UAT.ReportTitle)
+	trim(&c.UAT.OutputPath)
+}
+
+func normalizeStrings(values []string) {
+	for i := range values {
+		values[i] = strings.TrimSpace(values[i])
+	}
+}
+
+func normalizeAliases(values map[string]string) map[string]string {
+	if len(values) == 0 {
+		return values
+	}
+	out := make(map[string]string, len(values))
+	for raw, label := range values {
+		out[strings.TrimSpace(raw)] = strings.TrimSpace(label)
+	}
+	return out
+}
+
 // Validate checks the configuration invariants without performing any I/O.
 func (c *Config) Validate() error {
 	if _, err := time.LoadLocation(c.Timezone); err != nil {
@@ -261,6 +372,15 @@ func (c *Config) Validate() error {
 	}
 	if c.CCB.DashboardEndpoint == "" || c.CCB.FilterID == "" {
 		return errors.New("config: ccb.dashboard_endpoint and ccb.filter_id are required")
+	}
+	if !validFilterID(c.CCB.FilterID) {
+		return fmt.Errorf("config: ccb.filter_id %q must be filter-<positive integer> from the dashboard URL", c.CCB.FilterID)
+	}
+	if c.CCB.XStatType == "" {
+		return errors.New("config: ccb.x_stat_type is required")
+	}
+	if !validCustomFieldID(c.CCB.YStatType) {
+		return fmt.Errorf("config: ccb.y_stat_type %q must be the real Y-axis custom field id (for example customfield_11423 from the dashboard URL)", c.CCB.YStatType)
 	}
 	if len(c.CCB.OrderedProducts) == 0 {
 		return errors.New("config: ccb.ordered_products must not be empty")
@@ -307,8 +427,8 @@ func (c *Config) Validate() error {
 	if c.CCB.ErrorBackoffInit.Duration() <= 0 || c.CCB.ErrorBackoffMax.Duration() <= 0 {
 		return errors.New("config: ccb error backoff durations must be positive")
 	}
-	if c.UAT.BoardEndpoint == "" || c.UAT.IssueEndpoint == "" {
-		return errors.New("config: uat.board_endpoint and uat.issue_endpoint are required")
+	if c.UAT.BoardEndpoint == "" || c.UAT.IssueEndpoint == "" || c.UAT.SelectedProjectKey == "" {
+		return errors.New("config: uat.board_endpoint, uat.issue_endpoint and uat.selected_project_key are required")
 	}
 	if c.UAT.RapidViewID <= 0 || c.UAT.IssueLimit <= 0 {
 		return errors.New("config: uat.rapid_view_id and uat.issue_limit must be positive")
@@ -319,8 +439,78 @@ func (c *Config) Validate() error {
 	if c.UAT.Statuses.InDevelopment == "" || c.UAT.Statuses.InfoSec == "" || c.UAT.Statuses.UATSignOff == "" {
 		return errors.New("config: all uat.statuses values are required")
 	}
-	if c.UAT.Fields.PlannedUAT == "" || c.UAT.Fields.AmendedUAT == "" || c.UAT.Fields.InfoSecStatus == "" {
-		return errors.New("config: uat.fields.planned_uat, amended_uat and infosec_status are required")
+	for _, f := range []struct {
+		key      string
+		value    string
+		required bool
+	}{
+		{"planned_uat", c.UAT.Fields.PlannedUAT, true},
+		{"amended_uat", c.UAT.Fields.AmendedUAT, true},
+		{"infosec_status", c.UAT.Fields.InfoSecStatus, true},
+		{"actual_uat", c.UAT.Fields.ActualUAT, false},
+		{"delivery_team", c.UAT.Fields.DeliveryTeam, false},
+		{"business_feature", c.UAT.Fields.BusinessFeature, false},
+		{"request_category", c.UAT.Fields.RequestCategory, false},
+		{"product", c.UAT.Fields.Product, false},
+	} {
+		if f.value == "" {
+			if f.required {
+				return fmt.Errorf("config: uat.fields.%s is required", f.key)
+			}
+			continue
+		}
+		if !validCustomFieldID(f.value) {
+			return fmt.Errorf("config: uat.fields.%s %q must be customfield_<positive integer>", f.key, f.value)
+		}
+	}
+	if c.UAT.Scope.User.DisplayName != "" && c.UAT.Scope.User.AccountID == "" {
+		return errors.New("config: uat.scope.user.display_name requires uat.scope.user.account_id")
+	}
+	if c.UAT.Scope.User.OnlyMyIssues {
+		if c.UAT.Scope.User.AccountID == "" && c.UAT.Scope.QuickFilters.OnlyMyIssues == "" && c.UAT.ActiveQuickFilters == "" {
+			return errors.New("config: uat.scope.user.only_my_issues requires uat.scope.user.account_id, uat.scope.quick_filters.only_my_issues or uat.active_quick_filters")
+		}
+	} else if c.UAT.Scope.QuickFilters.OnlyMyIssues != "" {
+		return errors.New("config: uat.scope.quick_filters.only_my_issues requires uat.scope.user.only_my_issues: true")
+	}
+	for _, list := range []struct {
+		key    string
+		values []string
+	}{
+		{"issue_types", c.UAT.Scope.IssueTypes},
+		{"delivery_team", c.UAT.Scope.DeliveryTeams},
+		{"business_feature", c.UAT.Scope.BusinessFeatures},
+		{"request_category", c.UAT.Scope.RequestCategories},
+		{"product", c.UAT.Scope.Products},
+	} {
+		for _, value := range list.values {
+			if value == "" {
+				return fmt.Errorf("config: uat.scope.%s contains an empty value", list.key)
+			}
+		}
+	}
+	seenAliases := map[string]bool{}
+	for raw, label := range c.UAT.Scope.DeliveryTeamAliases {
+		if raw == "" || label == "" {
+			return errors.New("config: uat.scope.delivery_team_aliases keys and values must be non-empty")
+		}
+		key := strings.ToLower(strings.Join(strings.Fields(raw), " "))
+		if seenAliases[key] {
+			return fmt.Errorf("config: duplicate uat.scope.delivery_team_aliases key %q", raw)
+		}
+		seenAliases[key] = true
+	}
+	if len(c.UAT.Scope.DeliveryTeams) > 0 && c.UAT.Fields.DeliveryTeam == "" {
+		return errors.New("config: uat.scope.delivery_team requires uat.fields.delivery_team")
+	}
+	if len(c.UAT.Scope.BusinessFeatures) > 0 && c.UAT.Fields.BusinessFeature == "" {
+		return errors.New("config: uat.scope.business_feature requires uat.fields.business_feature")
+	}
+	if len(c.UAT.Scope.RequestCategories) > 0 && c.UAT.Fields.RequestCategory == "" {
+		return errors.New("config: uat.scope.request_category requires uat.fields.request_category")
+	}
+	if len(c.UAT.Scope.Products) > 0 && c.UAT.Fields.Product == "" {
+		return errors.New("config: uat.scope.product requires uat.fields.product")
 	}
 	if c.UAT.OutputPath == "" {
 		return errors.New("config: uat.output_path is required")
@@ -332,6 +522,32 @@ func (c *Config) Validate() error {
 		return errors.New("config: mail.retries must be >= 0")
 	}
 	return nil
+}
+
+func validFilterID(s string) bool {
+	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, "filter-") {
+		return false
+	}
+	rest := strings.TrimPrefix(s, "filter-")
+	if rest == "" || rest[0] < '1' || rest[0] > '9' {
+		return false
+	}
+	n, err := strconv.Atoi(rest)
+	return err == nil && n > 0
+}
+
+func validCustomFieldID(s string) bool {
+	s = strings.TrimSpace(s)
+	if !strings.HasPrefix(s, "customfield_") {
+		return false
+	}
+	rest := strings.TrimPrefix(s, "customfield_")
+	if rest == "" || rest[0] < '1' || rest[0] > '9' {
+		return false
+	}
+	n, err := strconv.Atoi(rest)
+	return err == nil && n > 0
 }
 
 // NormalizeProduct folds case, whitespace and hyphen/underscore differences

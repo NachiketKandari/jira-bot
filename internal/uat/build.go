@@ -10,21 +10,43 @@ import (
 	"time"
 )
 
+// Scope restricts which board issues are included in the report. Empty/false
+// values mean no restriction on that dimension.
+type Scope struct {
+	UserAccountID       string
+	UserDisplayName     string
+	OnlyMyIssues        bool
+	ActiveQuickFilter   bool
+	ProjectKey          string
+	IssueTypes          []string
+	DeliveryTeams       []string
+	DeliveryTeamAliases map[string]string
+	BusinessFeatures    []string
+	RequestCategories   []string
+	Products            []string
+}
+
 // Options configures report building.
 type Options struct {
-	Now                 time.Time
-	Location            *time.Location
-	BaseURL             string
-	InDevelopmentStatus string
-	InfoSecStatus       string
-	UATSignOffStatus    string
-	PlannedField        string
-	AmendedField        string
-	InfoSecField        string
-	WeekendLookahead    bool
-	ReportTitle         string
-	FetchConcurrency    int
-	IssueLimit          int
+	Now                  time.Time
+	Location             *time.Location
+	BaseURL              string
+	InDevelopmentStatus  string
+	InfoSecStatus        string
+	UATSignOffStatus     string
+	PlannedField         string
+	AmendedField         string
+	InfoSecField         string
+	ActualUATField       string
+	DeliveryTeamField    string
+	BusinessFeatureField string
+	RequestCategoryField string
+	ProductField         string
+	Scope                Scope
+	WeekendLookahead     bool
+	ReportTitle          string
+	FetchConcurrency     int
+	IssueLimit           int
 }
 
 // Source supplies raw Jira payloads.
@@ -38,8 +60,16 @@ type ReportIssue struct {
 	Key             string
 	Summary         string
 	Status          string
-	PlannedUAT      string // ISO YYYY-MM-DD or ""
-	AmendedUAT      string // ISO YYYY-MM-DD or ""
+	Assignee        string
+	AssigneeName    string
+	IssueType       string
+	DeliveryTeam    string
+	BusinessFeature string
+	RequestCategory string
+	Product         string
+	PlannedUAT      string // ISO YYYY-MM-DD or invalid raw value
+	AmendedUAT      string // ISO YYYY-MM-DD or invalid raw value
+	ActualUAT       string // ISO YYYY-MM-DD or invalid raw value
 	EffectiveUAT    string // ISO YYYY-MM-DD or ""
 	EffectiveSource string // amended|planned|""
 	HasEffective    bool
@@ -75,6 +105,7 @@ type Report struct {
 	WindowStart string // YYYY-MM-DD
 	WindowEnd   string // YYYY-MM-DD
 	WindowLabel string
+	ScopeLabel  string
 	BaseURL     string
 	UATMiss     []ReportIssue
 	DueToday    []ReportIssue
@@ -127,6 +158,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		WindowStart: winStart.Format(dateLayout),
 		WindowEnd:   winEnd.Format(dateLayout),
 		WindowLabel: windowLabel(winStart, winEnd),
+		ScopeLabel:  scopeLabel(opts.Scope),
 		BaseURL:     opts.BaseURL,
 		Warnings:    append([]string(nil), board.Warnings...),
 	}
@@ -139,26 +171,29 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 	unknownCount := 0
 	for _, issue := range board.Issues {
 		status := strings.TrimSpace(issue.Status)
+		if boardScopeDecision(issue, opts) == scopeExclude {
+			continue
+		}
 		switch {
 		case status == "Unknown":
 			unknownCount++
 		case matchesStatus(status, opts.InDevelopmentStatus):
 			inDev = append(inDev, issue)
 		case matchesStatus(status, opts.InfoSecStatus):
-			report.InfoSec = append(report.InfoSec, boardOnlyIssue(issue, baseURL))
+			report.InfoSec = append(report.InfoSec, boardOnlyIssue(issue, baseURL, opts))
 		case matchesStatus(status, opts.UATSignOffStatus):
-			report.UATSignOff = append(report.UATSignOff, boardOnlyIssue(issue, baseURL))
+			report.UATSignOff = append(report.UATSignOff, boardOnlyIssue(issue, baseURL, opts))
 		}
 	}
 	if unknownCount > 0 {
 		report.Warnings = append(report.Warnings, fmt.Sprintf(
 			"%d issue(s) had an unknown status and were skipped", unknownCount))
 	}
-	report.Counts.InDevelopment = len(inDev)
 
 	type outcome struct {
 		issue   ReportIssue
 		failure *FetchFailure
+		skipped bool
 	}
 	outcomes := make([]outcome, len(inDev))
 	if len(inDev) > 0 {
@@ -187,14 +222,27 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 						}}
 						continue
 					}
-					details, err := ParseIssueDetails(raw, opts.PlannedField, opts.AmendedField, opts.InfoSecField)
+					details, err := ParseIssueDetailsWithFields(raw, IssueFieldIDs{
+						PlannedUAT:      opts.PlannedField,
+						AmendedUAT:      opts.AmendedField,
+						InfoSecStatus:   opts.InfoSecField,
+						ActualUAT:       opts.ActualUATField,
+						DeliveryTeam:    opts.DeliveryTeamField,
+						BusinessFeature: opts.BusinessFeatureField,
+						RequestCategory: opts.RequestCategoryField,
+						Product:         opts.ProductField,
+					})
 					if err != nil {
 						outcomes[idx] = outcome{failure: &FetchFailure{
 							Key: bi.Key, Summary: summary, Error: err.Error(),
 						}}
 						continue
 					}
-					outcomes[idx] = outcome{issue: buildInDevIssue(bi, details, today, baseURL)}
+					if !detailsMatchScope(details, bi, opts) {
+						outcomes[idx] = outcome{skipped: true}
+						continue
+					}
+					outcomes[idx] = outcome{issue: buildInDevIssue(bi, details, today, baseURL, opts)}
 				}
 			}()
 		}
@@ -207,7 +255,12 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		}
 	}
 
+	includedInDev := 0
 	for _, o := range outcomes {
+		if o.skipped {
+			continue
+		}
+		includedInDev++
 		if o.failure != nil {
 			report.FetchFailed = append(report.FetchFailed, *o.failure)
 			continue
@@ -227,6 +280,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		// Effective dates in the future beyond the lookahead window are not
 		// listed in any section, though they still count toward InDevelopment.
 	}
+	report.Counts.InDevelopment = includedInDev
 
 	sort.SliceStable(report.UATMiss, func(i, j int) bool {
 		if report.UATMiss[i].EffectiveUAT != report.UATMiss[j].EffectiveUAT {
@@ -265,20 +319,296 @@ func matchesStatus(status, target string) bool {
 	return target != "" && status == target
 }
 
-func boardOnlyIssue(bi BoardIssue, baseURL string) ReportIssue {
-	return ReportIssue{
-		Key:     bi.Key,
-		Summary: bi.Summary,
-		Status:  bi.Status,
-		JiraURL: jiraURL(baseURL, bi.Key),
+type scopeDecision int
+
+const (
+	scopeInclude scopeDecision = iota
+	scopeNeedsDetails
+	scopeExclude
+)
+
+func boardScopeDecision(bi BoardIssue, opts Options) scopeDecision {
+	scope := opts.Scope
+	inDev := matchesStatus(strings.TrimSpace(bi.Status), opts.InDevelopmentStatus)
+	if (scope.OnlyMyIssues || scope.ActiveQuickFilter) && bi.Hidden {
+		return scopeExclude
 	}
+	decision := scopeInclude
+	deferOrExclude := func() {
+		if inDev {
+			decision = scopeNeedsDetails
+		} else {
+			decision = scopeExclude
+		}
+	}
+
+	if scope.UserAccountID != "" {
+		assignee := strings.TrimSpace(bi.Assignee)
+		if assignee == "" {
+			if inDev {
+				deferOrExclude()
+				if decision == scopeExclude {
+					return scopeExclude
+				}
+			} else {
+				return scopeExclude
+			}
+		} else if !strings.EqualFold(assignee, strings.TrimSpace(scope.UserAccountID)) {
+			return scopeExclude
+		}
+	}
+	if scope.ProjectKey != "" && !projectMatches(bi, scope.ProjectKey) {
+		return scopeExclude
+	}
+	if len(scope.IssueTypes) > 0 && !issueTypeMatches(bi, "", scope.IssueTypes) {
+		// If the board only gives a type id (or omits the type), the
+		// per-issue details panel can still supply the type name.
+		if strings.TrimSpace(bi.Type) == "" && inDev {
+			decision = scopeNeedsDetails
+		} else {
+			return scopeExclude
+		}
+	}
+	check := func(allowed []string, field string, aliased bool) scopeDecision {
+		if len(allowed) == 0 {
+			return scopeInclude
+		}
+		value := extraField(bi, field)
+		if value == "" {
+			if inDev {
+				return scopeNeedsDetails
+			}
+			return scopeExclude
+		}
+		ok := false
+		if aliased {
+			ok = matchAliased(value, allowed, scope.DeliveryTeamAliases)
+		} else {
+			ok = matchPlain(value, allowed)
+		}
+		if !ok {
+			return scopeExclude
+		}
+		return scopeInclude
+	}
+	for _, chk := range []struct {
+		allowed []string
+		field   string
+		aliased bool
+	}{
+		{scope.DeliveryTeams, opts.DeliveryTeamField, true},
+		{scope.BusinessFeatures, opts.BusinessFeatureField, false},
+		{scope.RequestCategories, opts.RequestCategoryField, false},
+		{scope.Products, opts.ProductField, false},
+	} {
+		next := check(chk.allowed, chk.field, chk.aliased)
+		if next == scopeExclude {
+			return scopeExclude
+		}
+		if next == scopeNeedsDetails {
+			decision = scopeNeedsDetails
+		}
+	}
+	return decision
+}
+
+func detailsMatchScope(details IssueDetails, bi BoardIssue, opts Options) bool {
+	scope := opts.Scope
+	if scope.UserAccountID != "" {
+		want := strings.TrimSpace(scope.UserAccountID)
+		matched := false
+		for _, value := range []string{bi.Assignee, details.AssigneeID} {
+			if strings.EqualFold(strings.TrimSpace(value), want) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	if scope.ProjectKey != "" && !projectMatches(bi, scope.ProjectKey) {
+		return false
+	}
+	if len(scope.IssueTypes) > 0 && !issueTypeMatches(bi, details.IssueType, scope.IssueTypes) {
+		return false
+	}
+	if len(scope.DeliveryTeams) > 0 {
+		value := firstNonEmpty(details.DeliveryTeam, extraField(bi, opts.DeliveryTeamField))
+		if !matchAliased(value, scope.DeliveryTeams, scope.DeliveryTeamAliases) {
+			return false
+		}
+	}
+	if len(scope.BusinessFeatures) > 0 {
+		value := firstNonEmpty(details.BusinessFeature, extraField(bi, opts.BusinessFeatureField))
+		if !matchPlain(value, scope.BusinessFeatures) {
+			return false
+		}
+	}
+	if len(scope.RequestCategories) > 0 {
+		value := firstNonEmpty(details.RequestCategory, extraField(bi, opts.RequestCategoryField))
+		if !matchPlain(value, scope.RequestCategories) {
+			return false
+		}
+	}
+	if len(scope.Products) > 0 {
+		value := firstNonEmpty(details.Product, extraField(bi, opts.ProductField))
+		if !matchPlain(value, scope.Products) {
+			return false
+		}
+	}
+	return true
+}
+
+func projectMatches(bi BoardIssue, want string) bool {
+	pk := strings.TrimSpace(bi.ProjectKey)
+	if pk == "" {
+		if idx := strings.IndexByte(bi.Key, '-'); idx > 0 {
+			pk = bi.Key[:idx]
+		}
+	}
+	if pk == "" {
+		return false
+	}
+	return strings.EqualFold(pk, strings.TrimSpace(want))
+}
+
+func issueTypeMatches(bi BoardIssue, detailsType string, allowed []string) bool {
+	candidates := []string{detailsType, bi.Type, bi.TypeID}
+	for _, c := range candidates {
+		if matchPlain(c, allowed) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchPlain(value string, allowed []string) bool {
+	value = normalizeScopeValue(value)
+	if value == "" {
+		return false
+	}
+	for _, a := range allowed {
+		if strings.EqualFold(value, normalizeScopeValue(a)) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchAliased(value string, allowed []string, aliases map[string]string) bool {
+	if matchPlain(value, allowed) {
+		return true
+	}
+	normalizedValue := normalizeScopeValue(value)
+	for raw, label := range aliases {
+		if strings.EqualFold(normalizeScopeValue(raw), normalizedValue) && matchPlain(label, allowed) {
+			return true
+		}
+	}
+	return false
+}
+
+func deliveryTeamLabel(value string, aliases map[string]string) string {
+	if len(aliases) == 0 {
+		return value
+	}
+	keys := make([]string, 0, len(aliases))
+	for raw := range aliases {
+		keys = append(keys, raw)
+	}
+	sort.Strings(keys)
+	normalizedValue := normalizeScopeValue(value)
+	for _, raw := range keys {
+		if strings.EqualFold(normalizeScopeValue(raw), normalizedValue) {
+			return aliases[raw]
+		}
+	}
+	return value
+}
+
+func normalizeScopeValue(s string) string {
+	return strings.Join(strings.Fields(strings.TrimSpace(s)), " ")
+}
+
+func extraField(bi BoardIssue, field string) string {
+	field = strings.TrimSpace(field)
+	if field == "" || bi.ExtraFields == nil {
+		return ""
+	}
+	return strings.TrimSpace(bi.ExtraFields[field])
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func scopeLabel(s Scope) string {
+	var parts []string
+	if s.UserAccountID != "" {
+		u := s.UserDisplayName
+		if u == "" {
+			u = s.UserAccountID
+		} else {
+			u += " (" + s.UserAccountID + ")"
+		}
+		parts = append(parts, "user="+u)
+	}
+	if s.OnlyMyIssues {
+		parts = append(parts, "only my issues")
+	} else if s.ActiveQuickFilter {
+		parts = append(parts, "quick filter")
+	}
+	if s.ProjectKey != "" {
+		parts = append(parts, "project="+s.ProjectKey)
+	}
+	if len(s.IssueTypes) > 0 {
+		parts = append(parts, "issue_type="+strings.Join(s.IssueTypes, ","))
+	}
+	if len(s.DeliveryTeams) > 0 {
+		parts = append(parts, "delivery_team="+strings.Join(s.DeliveryTeams, ","))
+	}
+	if len(s.BusinessFeatures) > 0 {
+		parts = append(parts, "business_feature="+strings.Join(s.BusinessFeatures, ","))
+	}
+	if len(s.RequestCategories) > 0 {
+		parts = append(parts, "request_category="+strings.Join(s.RequestCategories, ","))
+	}
+	if len(s.Products) > 0 {
+		parts = append(parts, "product="+strings.Join(s.Products, ","))
+	}
+	return strings.Join(parts, "; ")
+}
+
+func boardOnlyIssue(bi BoardIssue, baseURL string, opts Options) ReportIssue {
+	ri := ReportIssue{
+		Key:          bi.Key,
+		Summary:      bi.Summary,
+		Status:       bi.Status,
+		Assignee:     bi.Assignee,
+		AssigneeName: bi.AssigneeName,
+		IssueType:    firstNonEmpty(bi.Type, bi.TypeID),
+		JiraURL:      jiraURL(baseURL, bi.Key),
+	}
+	if v := extraField(bi, opts.DeliveryTeamField); v != "" {
+		ri.DeliveryTeam = deliveryTeamLabel(v, opts.Scope.DeliveryTeamAliases)
+	}
+	ri.BusinessFeature = extraField(bi, opts.BusinessFeatureField)
+	ri.RequestCategory = extraField(bi, opts.RequestCategoryField)
+	ri.Product = extraField(bi, opts.ProductField)
+	return ri
 }
 
 func jiraURL(baseURL, key string) string {
 	return baseURL + "/browse/" + url.PathEscape(key)
 }
 
-func buildInDevIssue(bi BoardIssue, details IssueDetails, today time.Time, baseURL string) ReportIssue {
+func buildInDevIssue(bi BoardIssue, details IssueDetails, today time.Time, baseURL string, opts Options) ReportIssue {
 	summary := bi.Summary
 	if strings.TrimSpace(summary) == "" {
 		summary = details.Summary
@@ -288,21 +618,35 @@ func buildInDevIssue(bi BoardIssue, details IssueDetails, today time.Time, baseU
 		status = details.Status
 	}
 	ri := ReportIssue{
-		Key:        bi.Key,
-		Summary:    summary,
-		Status:     status,
-		PlannedUAT: details.PlannedUAT,
-		AmendedUAT: details.AmendedUAT,
-		JiraURL:    jiraURL(baseURL, bi.Key),
+		Key:          bi.Key,
+		Summary:      summary,
+		Status:       status,
+		Assignee:     firstNonEmpty(details.AssigneeID, bi.Assignee),
+		AssigneeName: firstNonEmpty(details.AssigneeName, bi.AssigneeName),
+		IssueType:    firstNonEmpty(details.IssueType, bi.Type, bi.TypeID),
+		PlannedUAT:   details.PlannedUAT,
+		AmendedUAT:   details.AmendedUAT,
+		ActualUAT:    details.ActualUAT,
+		JiraURL:      jiraURL(baseURL, bi.Key),
 	}
+	if v := firstNonEmpty(details.DeliveryTeam, extraField(bi, opts.DeliveryTeamField)); v != "" {
+		ri.DeliveryTeam = deliveryTeamLabel(v, opts.Scope.DeliveryTeamAliases)
+	}
+	ri.BusinessFeature = firstNonEmpty(details.BusinessFeature, extraField(bi, opts.BusinessFeatureField))
+	ri.RequestCategory = firstNonEmpty(details.RequestCategory, extraField(bi, opts.RequestCategoryField))
+	ri.Product = firstNonEmpty(details.Product, extraField(bi, opts.ProductField))
 
 	_, amendedOK := ParseDate(details.AmendedUAT)
 	_, plannedOK := ParseDate(details.PlannedUAT)
+	_, actualOK := ParseDate(details.ActualUAT)
 	if details.AmendedUAT != "" && !amendedOK {
 		ri.Notes = append(ri.Notes, fmt.Sprintf("invalid amended UAT date %q", details.AmendedUAT))
 	}
 	if details.PlannedUAT != "" && !plannedOK {
 		ri.Notes = append(ri.Notes, fmt.Sprintf("invalid planned UAT date %q", details.PlannedUAT))
+	}
+	if details.ActualUAT != "" && !actualOK {
+		ri.Notes = append(ri.Notes, fmt.Sprintf("invalid actual UAT date %q", details.ActualUAT))
 	}
 	if details.AmendedUAT != "" && !amendedOK && plannedOK {
 		ri.Notes = append(ri.Notes, "amended date invalid; fell back to planned UAT date")

@@ -154,7 +154,10 @@ func (c *Client) FetchBoard(ctx context.Context, req BoardRequest) ([]byte, erro
 	q.Set("selectedProjectKey", req.SelectedProjectKey)
 	q.Set("issueLimit", strconv.Itoa(req.IssueLimit))
 	c.addCacheBuster(q, req.CacheBuster)
-	headers := map[string]string{"X-Atlassian-Greenhopper-Gadget": "false"}
+	headers := map[string]string{
+		"Content-Type":                   "application/json",
+		"X-Atlassian-Greenhopper-Gadget": "false",
+	}
 	return c.get(ctx, req.Endpoint, q, acceptJSONXHR, headers)
 }
 

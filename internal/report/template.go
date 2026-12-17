@@ -145,6 +145,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     <span>Generated: <strong>{{formatTime .GeneratedAt}}</strong></span>
     <span>Today: <strong>{{.Today}}</strong></span>
     <span>Lookahead window: <strong>{{.WindowLabel}}</strong></span>
+    {{if .ScopeLabel}}<span>Scope: <strong>{{.ScopeLabel}}</strong></span>{{end}}
   </div>
   {{if .Warnings}}
   <div class="warnings" role="alert">
@@ -230,6 +231,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Status</th>
       <th scope="col">Planned UAT</th>
       <th scope="col">Amended UAT</th>
+      <th scope="col">Actual UAT</th>
       <th scope="col">Effective UAT</th>
       <th scope="col">Delta</th>
       <th scope="col">Jira</th>
@@ -244,6 +246,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <td>{{.Status}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>
       <td class="date">{{orDash .AmendedUAT}}</td>
+      <td class="date">{{orDash .ActualUAT}}</td>
       <td class="date">
         {{if .HasEffective}}{{.EffectiveUAT}}{{if .EffectiveSource}} <span class="badge badge-{{.EffectiveSource}}">{{sourceLabel .EffectiveSource}}</span>{{end}}{{else}}—{{end}}
         {{if .Notes}}<div class="notes">{{range .Notes}}<span class="note-item">{{.}}</span>{{end}}</div>{{end}}
@@ -253,7 +256,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="8">None</td></tr>
+    <tr><td class="empty" colspan="9">None</td></tr>
     {{end}}
   </tbody>
 </table>

@@ -50,9 +50,13 @@ func run(cfgPath, outputOverride, nowFlag string) error {
 	if err != nil {
 		return err
 	}
+	userID := cfg.Jira.UserID
+	if userID == "" {
+		userID = cfg.UAT.Scope.User.AccountID
+	}
 	client := jira.New(jira.Options{
 		BaseURL:          cfg.Jira.BaseURL,
-		UserID:           cfg.Jira.UserID,
+		UserID:           userID,
 		Timeout:          cfg.Jira.Timeout.Duration(),
 		UserAgent:        cfg.Jira.UserAgent,
 		MaxResponseBytes: cfg.Jira.MaxResponseBytes,
@@ -61,22 +65,45 @@ func run(cfgPath, outputOverride, nowFlag string) error {
 		HTTP:             http.DefaultClient,
 		Now:              time.Now,
 	})
-	src := &jiraSource{client: client, cfg: cfg}
+	activeQuickFilters := cfg.UAT.ActiveQuickFilters
+	if cfg.UAT.Scope.User.OnlyMyIssues && cfg.UAT.Scope.QuickFilters.OnlyMyIssues != "" {
+		activeQuickFilters = cfg.UAT.Scope.QuickFilters.OnlyMyIssues
+	}
+	src := &jiraSource{client: client, cfg: cfg, activeQuickFilters: activeQuickFilters}
+	scope := uat.Scope{
+		UserAccountID:       cfg.UAT.Scope.User.AccountID,
+		UserDisplayName:     cfg.UAT.Scope.User.DisplayName,
+		OnlyMyIssues:        cfg.UAT.Scope.User.OnlyMyIssues,
+		ActiveQuickFilter:   activeQuickFilters != "",
+		ProjectKey:          cfg.UAT.Scope.ProjectKey,
+		IssueTypes:          append([]string(nil), cfg.UAT.Scope.IssueTypes...),
+		DeliveryTeams:       append([]string(nil), cfg.UAT.Scope.DeliveryTeams...),
+		DeliveryTeamAliases: cfg.UAT.Scope.DeliveryTeamAliases,
+		BusinessFeatures:    append([]string(nil), cfg.UAT.Scope.BusinessFeatures...),
+		RequestCategories:   append([]string(nil), cfg.UAT.Scope.RequestCategories...),
+		Products:            append([]string(nil), cfg.UAT.Scope.Products...),
+	}
 
 	rep, err := uat.Build(context.Background(), src, uat.Options{
-		Now:                 now,
-		Location:            loc,
-		BaseURL:             cfg.Jira.BaseURL,
-		InDevelopmentStatus: cfg.UAT.Statuses.InDevelopment,
-		InfoSecStatus:       cfg.UAT.Statuses.InfoSec,
-		UATSignOffStatus:    cfg.UAT.Statuses.UATSignOff,
-		PlannedField:        cfg.UAT.Fields.PlannedUAT,
-		AmendedField:        cfg.UAT.Fields.AmendedUAT,
-		InfoSecField:        cfg.UAT.Fields.InfoSecStatus,
-		WeekendLookahead:    cfg.UAT.WeekendLookahead,
-		ReportTitle:         cfg.UAT.ReportTitle,
-		FetchConcurrency:    cfg.UAT.FetchConcurrency,
-		IssueLimit:          cfg.UAT.IssueLimit,
+		Now:                  now,
+		Location:             loc,
+		BaseURL:              cfg.Jira.BaseURL,
+		InDevelopmentStatus:  cfg.UAT.Statuses.InDevelopment,
+		InfoSecStatus:        cfg.UAT.Statuses.InfoSec,
+		UATSignOffStatus:     cfg.UAT.Statuses.UATSignOff,
+		PlannedField:         cfg.UAT.Fields.PlannedUAT,
+		AmendedField:         cfg.UAT.Fields.AmendedUAT,
+		InfoSecField:         cfg.UAT.Fields.InfoSecStatus,
+		ActualUATField:       cfg.UAT.Fields.ActualUAT,
+		DeliveryTeamField:    cfg.UAT.Fields.DeliveryTeam,
+		BusinessFeatureField: cfg.UAT.Fields.BusinessFeature,
+		RequestCategoryField: cfg.UAT.Fields.RequestCategory,
+		ProductField:         cfg.UAT.Fields.Product,
+		Scope:                scope,
+		WeekendLookahead:     cfg.UAT.WeekendLookahead,
+		ReportTitle:          cfg.UAT.ReportTitle,
+		FetchConcurrency:     cfg.UAT.FetchConcurrency,
+		IssueLimit:           cfg.UAT.IssueLimit,
 	})
 	if err != nil {
 		return err
@@ -103,8 +130,9 @@ func run(cfgPath, outputOverride, nowFlag string) error {
 }
 
 type jiraSource struct {
-	client *jira.Client
-	cfg    *config.Config
+	client             *jira.Client
+	cfg                *config.Config
+	activeQuickFilters string
 }
 
 func (s *jiraSource) FetchBoard(ctx context.Context) ([]byte, error) {
@@ -112,7 +140,7 @@ func (s *jiraSource) FetchBoard(ctx context.Context) ([]byte, error) {
 		Endpoint:           s.cfg.UAT.BoardEndpoint,
 		RapidViewID:        s.cfg.UAT.RapidViewID,
 		SelectedProjectKey: s.cfg.UAT.SelectedProjectKey,
-		ActiveQuickFilters: s.cfg.UAT.ActiveQuickFilters,
+		ActiveQuickFilters: s.activeQuickFilters,
 		IssueLimit:         s.cfg.UAT.IssueLimit,
 		CacheBuster:        s.cfg.UAT.CacheBuster,
 	})

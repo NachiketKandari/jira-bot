@@ -19,6 +19,7 @@ func sampleReport() *uat.Report {
 		WindowStart: "2026-12-18",
 		WindowEnd:   "2026-12-18",
 		WindowLabel: "Tomorrow: Fri 18 Dec 2026",
+		ScopeLabel:  "user=Alice <team> & only my issues",
 		BaseURL:     "https://jira.example.test",
 		UATMiss: []uat.ReportIssue{
 			{
@@ -54,6 +55,7 @@ func sampleReport() *uat.Report {
 				Status:          "In Development",
 				PlannedUAT:      "2026-12-17",
 				AmendedUAT:      "2026-12-18",
+				ActualUAT:       "2026-12-20",
 				EffectiveUAT:    "2026-12-18",
 				EffectiveSource: "amended",
 				HasEffective:    true,
@@ -123,7 +125,10 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`<th scope="col">Key</th>`,
 		`<th scope="col">Summary</th>`,
 		`<th scope="col">Planned UAT</th>`,
+		`<th scope="col">Actual UAT</th>`,
 		`<th scope="col">Effective UAT</th>`,
+		"Scope: <strong>user=Alice &lt;team&gt; &amp; only my issues</strong>",
+		`<td class="date">2026-12-20</td>`,
 		`<th scope="col">Delta</th>`,
 		"Not checked per issue",
 		"Overdue 7d",
@@ -147,6 +152,7 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`<script src=`,
 		`<link rel="stylesheet"`,
 		`<b>raw</b>`,
+		`<team>`,
 		`Broken <issue>`,
 		`boom & failed`,
 	}

@@ -34,6 +34,13 @@ func TestLoadShippedConfig(t *testing.T) {
 	if cfg.Mail.Payload != (MailPayload{}) {
 		t.Fatalf("shipped config should not contain captured mail payload values: %+v", cfg.Mail.Payload)
 	}
+	if cfg.CCB.FilterID != "filter-15046" || cfg.CCB.YStatType != "customfield_11423" {
+		t.Fatalf("ccb filter config = %q / %q", cfg.CCB.FilterID, cfg.CCB.YStatType)
+	}
+	if cfg.UAT.Fields.PlannedUAT != "customfield_10415" || cfg.UAT.Fields.AmendedUAT != "customfield_10416" ||
+		cfg.UAT.Fields.InfoSecStatus != "customfield_10435" {
+		t.Fatalf("uat field ids = %+v", cfg.UAT.Fields)
+	}
 	if !filepath.IsAbs(cfg.UAT.OutputPath) {
 		t.Fatalf("output path not resolved: %q", cfg.UAT.OutputPath)
 	}
@@ -62,6 +69,56 @@ func TestLoadValidation(t *testing.T) {
 			name: "removed auth token fields rejected",
 			body: "jira:\n  auth:\n    token: abc\n",
 			want: "token",
+		},
+		{
+			name: "placeholder filter id",
+			body: "ccb:\n  filter_id: filter-0\n",
+			want: "filter_id",
+		},
+		{
+			name: "placeholder y stat",
+			body: "ccb:\n  y_stat_type: customfield_0\n",
+			want: "y_stat_type",
+		},
+		{
+			name: "malformed y stat",
+			body: "ccb:\n  y_stat_type: customfield_abc\n",
+			want: "y_stat_type",
+		},
+		{
+			name: "malformed uat field id",
+			body: "uat:\n  fields:\n    planned_uat: customfield_planned\n",
+			want: "planned_uat",
+		},
+		{
+			name: "quick filter without only my issues",
+			body: "uat:\n  scope:\n    quick_filters:\n      only_my_issues: \"95\"\n",
+			want: "only_my_issues",
+		},
+		{
+			name: "display name without account id",
+			body: "uat:\n  scope:\n    user:\n      display_name: Test User\n",
+			want: "display_name",
+		},
+		{
+			name: "empty scope list entry",
+			body: "uat:\n  scope:\n    delivery_team: [\" \"]\n",
+			want: "delivery_team",
+		},
+		{
+			name: "duplicate normalized alias",
+			body: "uat:\n  scope:\n    delivery_team_aliases:\n      MF: MF Legacy\n      mf: Other Team\n",
+			want: "duplicate",
+		},
+		{
+			name: "only my issues without identifier",
+			body: "uat:\n  scope:\n    user:\n      only_my_issues: true\n",
+			want: "only_my_issues",
+		},
+		{
+			name: "delivery team filter without field",
+			body: "uat:\n  fields:\n    delivery_team: \"\"\n  scope:\n    delivery_team: [\"MF New\"]\n",
+			want: "delivery_team",
 		},
 		{
 			name: "target missing",
@@ -108,6 +165,57 @@ func TestDurationAndCookie(t *testing.T) {
 	}
 	if cfg.Jira.Auth.Cookie != "JSESSIONID=abc" {
 		t.Fatalf("cookie = %q", cfg.Jira.Auth.Cookie)
+	}
+}
+
+func TestLoadNormalizesWhitespace(t *testing.T) {
+	body := `uat:
+  selected_project_key: " MRW "
+  fields:
+    planned_uat: " customfield_10415 "
+  scope:
+    project_key: " MRW "
+    issue_types: [" Story "]
+`
+	cfg, err := Load(writeTempConfig(t, body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.UAT.SelectedProjectKey != "MRW" || cfg.UAT.Fields.PlannedUAT != "customfield_10415" ||
+		cfg.UAT.Scope.ProjectKey != "MRW" || len(cfg.UAT.Scope.IssueTypes) != 1 || cfg.UAT.Scope.IssueTypes[0] != "Story" {
+		t.Fatalf("not normalized: %+v", cfg.UAT)
+	}
+}
+
+func TestLoadUATScope(t *testing.T) {
+	body := `uat:
+  scope:
+    user:
+      account_id: "12345"
+      display_name: "Test User"
+      only_my_issues: true
+    quick_filters:
+      only_my_issues: "95"
+    project_key: "MRW"
+    issue_types: ["Story"]
+    delivery_team: ["MF New", "MF Legacy"]
+    delivery_team_aliases:
+      "MF": "MF Legacy"
+    business_feature: ["MF"]
+    request_category: ["Technical Improvements"]
+`
+	p := writeTempConfig(t, body)
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := cfg.UAT.Scope
+	if s.User.AccountID != "12345" || s.User.DisplayName != "Test User" || !s.User.OnlyMyIssues ||
+		s.QuickFilters.OnlyMyIssues != "95" || s.ProjectKey != "MRW" ||
+		len(s.IssueTypes) != 1 || s.IssueTypes[0] != "Story" ||
+		len(s.DeliveryTeams) != 2 || s.DeliveryTeamAliases["MF"] != "MF Legacy" ||
+		len(s.BusinessFeatures) != 1 || len(s.RequestCategories) != 1 {
+		t.Fatalf("scope = %+v", s)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // BoardIssue is a single issue card from the GreenHopper backlog response.
@@ -16,7 +17,13 @@ type BoardIssue struct {
 	StatusID     string
 	Status       string
 	Epic         string
+	Assignee     string
 	AssigneeName string
+	TypeID       string
+	Type         string
+	ProjectID    int
+	ProjectKey   string
+	ExtraFields  map[string]string
 	Hidden       bool
 	Done         bool
 }
@@ -32,7 +39,9 @@ type boardRaw struct {
 	Issues     []boardIssueRaw `json:"issues"`
 	EntityData struct {
 		Statuses map[string]entityStatusRaw `json:"statuses"`
+		Types    map[string]entityTypeRaw   `json:"types"`
 	} `json:"entityData"`
+	Projects []projectRaw `json:"projects"`
 }
 
 type boardIssueRaw struct {
@@ -42,7 +51,10 @@ type boardIssueRaw struct {
 	Hidden       bool            `json:"hidden"`
 	Done         bool            `json:"done"`
 	Epic         string          `json:"epic"`
+	Assignee     string          `json:"assignee"`
 	AssigneeName string          `json:"assigneeName"`
+	TypeID       string          `json:"typeId"`
+	ProjectID    int             `json:"projectId"`
 	ExtraFields  []extraFieldRaw `json:"extraFields"`
 	Status       *struct {
 		Name string `json:"name"`
@@ -51,7 +63,9 @@ type boardIssueRaw struct {
 
 type extraFieldRaw struct {
 	ID          string `json:"id"`
+	Label       string `json:"label"`
 	Text        string `json:"text"`
+	HTML        string `json:"html"`
 	StatusEntry *struct {
 		Name string `json:"name"`
 	} `json:"statusEntry"`
@@ -62,6 +76,19 @@ type entityStatusRaw struct {
 	Status     struct {
 		Name string `json:"name"`
 	} `json:"status"`
+}
+
+type entityTypeRaw struct {
+	TypeName string `json:"typeName"`
+	Type     struct {
+		Name string `json:"name"`
+	} `json:"type"`
+}
+
+type projectRaw struct {
+	ID   int    `json:"id"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
 }
 
 // ParseBoard parses a GreenHopper backlog JSON response. It resolves status
@@ -93,6 +120,22 @@ func ParseBoard(data []byte) (*Board, error) {
 			board.Statuses[id] = name
 		}
 	}
+	types := make(map[string]string, len(raw.EntityData.Types))
+	for id, typ := range raw.EntityData.Types {
+		name := typ.TypeName
+		if name == "" {
+			name = typ.Type.Name
+		}
+		if name != "" {
+			types[id] = name
+		}
+	}
+	projects := make(map[int]string, len(raw.Projects))
+	for _, p := range raw.Projects {
+		if p.ID != 0 && p.Key != "" {
+			projects[p.ID] = p.Key
+		}
+	}
 
 	seen := make(map[string]struct{}, len(raw.Issues))
 	for _, item := range raw.Issues {
@@ -122,13 +165,42 @@ func ParseBoard(data []byte) (*Board, error) {
 			board.Warnings = append(board.Warnings, fmt.Sprintf("unknown status for issue %s (statusId %q)", key, item.StatusID))
 		}
 
+		extra := make(map[string]string, len(item.ExtraFields))
+		for _, f := range item.ExtraFields {
+			id := strings.TrimSpace(f.ID)
+			if id == "" {
+				id = strings.TrimSpace(f.Label)
+			}
+			if id == "" || id == "status" {
+				continue
+			}
+			val := cleanHTMLText(f.HTML)
+			if val == "" {
+				val = strings.TrimSpace(f.Text)
+			}
+			if val != "" {
+				extra[id] = val
+			}
+		}
+		projectKey := projects[item.ProjectID]
+		if projectKey == "" {
+			if idx := strings.IndexByte(key, '-'); idx > 0 {
+				projectKey = key[:idx]
+			}
+		}
 		board.Issues = append(board.Issues, BoardIssue{
 			Key:          key,
 			Summary:      item.Summary,
 			StatusID:     item.StatusID,
 			Status:       status,
 			Epic:         item.Epic,
+			Assignee:     item.Assignee,
 			AssigneeName: item.AssigneeName,
+			TypeID:       item.TypeID,
+			Type:         types[item.TypeID],
+			ProjectID:    item.ProjectID,
+			ProjectKey:   projectKey,
+			ExtraFields:  extra,
 			Hidden:       item.Hidden,
 			Done:         item.Done,
 		})

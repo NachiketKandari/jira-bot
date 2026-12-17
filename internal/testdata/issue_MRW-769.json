@@ -20,7 +20,7 @@
         "completeKey": "com.atlassian.jira.jira-view-issue-plugin:details-module",
         "id": "details-module",
         "label": "Details",
-        "html": "<div id=\"customfield_90435-val\" class=\"value type-select\">Required-Pending</div>"
+        "html": "<div id=\"customfield_10435-val\" class=\"value type-select\">Required-Pending</div>"
       }
     ],
     "rightPanels": [
@@ -28,7 +28,7 @@
         "completeKey": "com.atlassian.jira.jira-view-issue-plugin:datesmodule",
         "id": "datesmodule",
         "label": "Dates",
-        "html": "<dl class=\"dates-list\"><dt><label for=\"customfield_90415\">Planned UAT Date:</label></dt><dd><span id=\"customfield_90415-val\"><span title=\"28/Sep/26\"><time datetime=\"2026-09-28\">28/Sep/26</time></span></span></dd><dt><label for=\"customfield_90416\">Amended UAT Date:</label></dt><dd><span id=\"customfield_90416-val\"><span title=\"08/Oct/26\"><time datetime=\"2026-10-08\">08/Oct/26</time></span></span></dd></dl>"
+        "html": "<dl class=\"dates-list\"><dt><label for=\"customfield_10415\">Planned UAT Date:</label></dt><dd><span id=\"customfield_10415-val\"><span title=\"28/Sep/26\"><time datetime=\"2026-09-28\">28/Sep/26</time></span></span></dd><dt><label for=\"customfield_10416\">Amended UAT Date:</label></dt><dd><span id=\"customfield_10416-val\"><span title=\"08/Oct/26\"><time datetime=\"2026-10-08\">08/Oct/26</time></span></span></dd></dl>"
       }
     ],
     "infoPanels": []

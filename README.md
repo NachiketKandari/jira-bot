@@ -31,7 +31,7 @@ go build -o /tmp/uat-dashboard ./cmd/uat-dashboard
 - `internal/ccb` — dashboard parser, product-order evaluation, threshold
   notification dedupe, dynamic polling schedule, backoff and state file.
 - `internal/mail` — configurable mail-gateway JSON sender (`x-api-key`,
-  `docType`, templated `jsonPayload`).
+  `docType`, and the configured `jsonPayload` values).
 - `internal/uat` — board parsing, In-Development-only per-issue date extraction
   (Planned/Amended UAT), Friday/weekend lookahead, categories.
 - `internal/report` — self-contained HTML dashboard writer; title comes from
@@ -78,8 +78,19 @@ go run ./cmd/uat-dashboard -config config.yaml
   `uat.rapid_view_id`). Only issues whose status is exactly
   `uat.statuses.in_development` get a per-issue call.
 - Per-issue response dates come from the `datesmodule` HTML using configured
-  field ids (`uat.fields.planned_uat`, `uat.fields.amended_uat`). A valid
-  amended date wins; otherwise planned is used.
+  field ids (`uat.fields.planned_uat`, `uat.fields.amended_uat`). Extraction
+  reads `<time datetime="YYYY-MM-DD">` first, then falls back to `title`/visible
+  text formats such as `28/Sep/26` and `22/06/2026` (numeric dates are parsed
+  day-first). A valid amended date wins; otherwise planned is used.
+- The dashboard also shows Actual UAT Date (`uat.fields.actual_uat`) when
+  present.
+- Optional `uat.scope` restricts the report by user (`user.account_id`, with
+  optional `user.display_name`), only-my-issues
+  (`quick_filters.only_my_issues` + `only_my_issues: true`), project/issue
+  type, delivery team (`delivery_team` with `delivery_team_aliases`), business
+  feature, request category, or product. Empty/false/[] means no restriction.
+  Scope details are shown in the dashboard header; malformed scope values
+  fail config validation.
 - `InfoSec` and `UAT Sign-Off` issues are listed from board data only — no
   per-issue calls are made for them.
 - Lookahead: tomorrow normally; when today is Friday, Saturday through Monday
@@ -92,10 +103,19 @@ go run ./cmd/uat-dashboard -config config.yaml
 
 ## Configuration to fill
 
+`config.yaml` is tracked with safe empty placeholders for credentials,
+payload values and personal identifiers. Keep real cookie/API-key/payload
+values out of commits. `uat.scope.user.display_name` requires
+`uat.scope.user.account_id`; `uat.scope.quick_filters.only_my_issues` requires
+`uat.scope.user.only_my_issues: true`.
+
 - `jira.base_url`, `jira.user_id`, and `jira.auth.cookie` (full browser
   `Cookie` header; no bearer/refresh token is used).
 - `ccb.filter_id`, `ccb.y_stat_type`, `ccb.ordered_products`,
   `ccb.target_product`, and `ccb.product_aliases`.
 - `mail.endpoint`, `mail.api_key`, and `mail.payload` (fill in the `docType`
   and all eight `jsonPayload` values for your gateway).
-- `uat.fields.*`, `uat.selected_project_key`, and `uat.report_title`.
+- `uat.fields.*` (defaults match the captured field ids), `uat.scope.*`
+  (user, project/issue type, delivery team, business feature, request
+  category, product, only-my-issues), `uat.selected_project_key`, and
+  `uat.report_title`.

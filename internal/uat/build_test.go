@@ -3,6 +3,7 @@ package uat
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -91,16 +92,16 @@ func seededSource(t *testing.T) *fakeSource {
 	t.Helper()
 	src := newFakeSource(mainBoardJSON())
 	add := func(key, summary, status, planned, amended string) {
-		dates := `<span id="customfield_90415-val">`
+		dates := `<span id="customfield_10415-val">`
 		if planned != "" {
 			dates += `<time datetime="` + planned + `">d</time>`
 		}
-		dates += `</span><span id="customfield_90416-val">`
+		dates += `</span><span id="customfield_10416-val">`
 		if amended != "" {
 			dates += `<time datetime="` + amended + `">d</time>`
 		}
 		dates += `</span>`
-		details := `<div id="customfield_90435-val">Required-Pending</div>`
+		details := `<div id="customfield_10435-val">Required-Pending</div>`
 		src.issues[key] = makeIssueJSON(key, summary, status, dates, details)
 	}
 	add("MRW-99", "Details older miss", "In Development", "2026-12-10", "")
@@ -117,16 +118,22 @@ func seededSource(t *testing.T) *fakeSource {
 
 func baseOptions(now time.Time) Options {
 	return Options{
-		Now:                 now,
-		Location:            time.FixedZone("IST", 19800),
-		BaseURL:             "https://jira.example.test/",
-		InDevelopmentStatus: "In Development",
-		InfoSecStatus:       "InfoSec",
-		UATSignOffStatus:    "UAT Sign-Off",
-		PlannedField:        "customfield_90415",
-		AmendedField:        "customfield_90416",
-		WeekendLookahead:    true,
-		FetchConcurrency:    4,
+		Now:                  now,
+		Location:             time.FixedZone("IST", 19800),
+		BaseURL:              "https://jira.example.test/",
+		InDevelopmentStatus:  "In Development",
+		InfoSecStatus:        "InfoSec",
+		UATSignOffStatus:     "UAT Sign-Off",
+		PlannedField:         "customfield_10415",
+		AmendedField:         "customfield_10416",
+		InfoSecField:         "customfield_10435",
+		ActualUATField:       "customfield_10420",
+		DeliveryTeamField:    "customfield_10401",
+		BusinessFeatureField: "customfield_10338",
+		RequestCategoryField: "customfield_10409",
+		ProductField:         "customfield_10450",
+		WeekendLookahead:     true,
+		FetchConcurrency:     4,
 	}
 }
 
@@ -319,9 +326,9 @@ func TestBuildFridayWindow(t *testing.T) {
 	  ]
 	}`)
 	src := newFakeSource(board)
-	src.issues["MRW-1"] = makeIssueJSON("MRW-1", "Saturday", "In Development", dateSpan("customfield_90415", "2026-12-19"), "")
-	src.issues["MRW-2"] = makeIssueJSON("MRW-2", "Monday", "In Development", dateSpan("customfield_90415", "2026-12-21"), "")
-	src.issues["MRW-3"] = makeIssueJSON("MRW-3", "Tuesday", "In Development", dateSpan("customfield_90415", "2026-12-22"), "")
+	src.issues["MRW-1"] = makeIssueJSON("MRW-1", "Saturday", "In Development", dateSpan("customfield_10415", "2026-12-19"), "")
+	src.issues["MRW-2"] = makeIssueJSON("MRW-2", "Monday", "In Development", dateSpan("customfield_10415", "2026-12-21"), "")
+	src.issues["MRW-3"] = makeIssueJSON("MRW-3", "Tuesday", "In Development", dateSpan("customfield_10415", "2026-12-22"), "")
 
 	report, err := Build(context.Background(), src, baseOptions(now))
 	if err != nil {
@@ -413,4 +420,212 @@ func (c *cancelAfterBoard) FetchBoard(ctx context.Context) ([]byte, error) {
 		c.cancel()
 	}
 	return data, err
+}
+
+func makeScopeIssueJSON(key, summary, status, planned, amended, deliveryTeamHTML string) []byte {
+	dates := `<span id="customfield_10415-val">`
+	if planned != "" {
+		dates += `<time datetime="` + planned + `">d</time>`
+	}
+	dates += `</span><span id="customfield_10416-val">`
+	if amended != "" {
+		dates += `<time datetime="` + amended + `">d</time>`
+	}
+	dates += `</span>`
+	details := `<span id="type-val">Story</span>`
+	if deliveryTeamHTML != "" {
+		details += deliveryTeamHTML
+	}
+	people := `<span id="issue_summary_assignee_acct-1">Test User</span>`
+	return []byte(fmt.Sprintf(
+		`{"issue":{"key":%q,"summary":%q,"status":{"name":%q}},"panels":{"leftPanels":[{"id":"details-module","html":%q}],"rightPanels":[{"id":"datesmodule","html":%q},{"id":"peoplemodule","html":%q}]},"fields":[]}`,
+		key, summary, status, details, dates, people))
+}
+
+func TestBuildScopeFiltersAndAliases(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.FixedZone("IST", 19800))
+	board := []byte(`{
+	  "entityData": {
+	    "statuses": {"10202": {"statusName": "In Development"}, "10209": {"statusName": "InfoSec"}},
+	    "types": {"10001": {"typeName": "Story"}, "10002": {"typeName": "Bug"}}
+	  },
+	  "projects": [{"id": 1, "key": "MRW", "name": "Example"}],
+	  "issues": [
+	    {"key": "MRW-1", "statusId": "10202", "summary": "MF new", "assignee": "acct-1", "typeId": "10001", "projectId": 1, "hidden": false,
+	     "extraFields": [{"id": "customfield_10401", "label": "Delivery Team", "html": "<p>MF New</p>"}]},
+	    {"key": "MRW-2", "statusId": "10202", "summary": "MF legacy", "assignee": "acct-1", "typeId": "10001", "projectId": 1, "hidden": false,
+	     "extraFields": [{"id": "customfield_10401", "label": "Delivery Team", "html": "MF"}]},
+	    {"key": "MRW-3", "statusId": "10202", "summary": "Other team", "assignee": "acct-1", "typeId": "10001", "projectId": 1, "hidden": false,
+	     "extraFields": [{"id": "customfield_10401", "label": "Delivery Team", "html": "Other"}]},
+	    {"key": "MRW-4", "statusId": "10202", "summary": "Other user", "assignee": "acct-2", "typeId": "10001", "projectId": 1, "hidden": false,
+	     "extraFields": [{"id": "customfield_10401", "label": "Delivery Team", "html": "MF New"}]},
+	    {"key": "MRW-5", "statusId": "10202", "hidden": true, "projectId": 1},
+	    {"key": "MRW-6", "statusId": "10202", "summary": "Bug issue", "assignee": "acct-1", "typeId": "10002", "projectId": 1, "hidden": false,
+	     "extraFields": [{"id": "customfield_10401", "label": "Delivery Team", "html": "MF New"}]},
+	    {"key": "MRW-7", "statusId": "10202", "summary": "Detail-only team", "assignee": "acct-1", "typeId": "10001", "projectId": 1, "hidden": false}
+	  ]
+	}`)
+	src := newFakeSource(board)
+	for _, key := range []string{"MRW-1", "MRW-3", "MRW-4", "MRW-5", "MRW-7"} {
+		src.issues[key] = makeScopeIssueJSON(key, "Detail summary", "In Development", "2026-12-18", "", `<div id="customfield_10401-val">MF New</div>`)
+	}
+	src.issues["MRW-2"] = makeScopeIssueJSON("MRW-2", "Detail summary", "In Development", "2026-12-18", "", `<div id="customfield_10401-val">MF</div>`)
+	src.issues["MRW-6"] = makeScopeIssueJSON("MRW-6", "Bug", "In Development", "2026-12-18", "", "")
+	opts := baseOptions(now)
+	opts.Scope = Scope{
+		UserAccountID:       "acct-1",
+		OnlyMyIssues:        true,
+		ActiveQuickFilter:   true,
+		ProjectKey:          "MRW",
+		IssueTypes:          []string{"Story"},
+		DeliveryTeams:       []string{"MF New", "MF Legacy"},
+		DeliveryTeamAliases: map[string]string{"MF": "MF Legacy"},
+	}
+	report, err := Build(context.Background(), src, opts)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	// MRW-1 (MF New), MRW-2 (MF alias), MRW-7 (details fallback) pass.
+	// MRW-3 team mismatch, MRW-4 user mismatch, MRW-5 hidden quick-filter issue, MRW-6 type mismatch.
+	if len(report.UATWindow) != 3 {
+		t.Fatalf("UATWindow = %+v, want MRW-1, MRW-2, MRW-7", report.UATWindow)
+	}
+	for _, key := range []string{"MRW-1", "MRW-2", "MRW-7"} {
+		if findIssue(report.UATWindow, key) == nil {
+			t.Errorf("missing %s in UATWindow", key)
+		}
+	}
+	if src.callCount("MRW-4") != 0 || src.callCount("MRW-5") != 0 || src.callCount("MRW-6") != 0 || src.callCount("MRW-3") != 0 {
+		t.Errorf("filtered issues fetched: calls=%v", src.calls)
+	}
+	if report.Counts.InDevelopment != 3 {
+		t.Errorf("InDevelopment count = %d, want 3", report.Counts.InDevelopment)
+	}
+	if report.ScopeLabel == "" || !strings.Contains(report.ScopeLabel, "only my issues") || !strings.Contains(report.ScopeLabel, "user=") {
+		t.Errorf("ScopeLabel = %q", report.ScopeLabel)
+	}
+	if team := findIssue(report.UATWindow, "MRW-2").DeliveryTeam; team != "MF Legacy" {
+		t.Errorf("delivery team label = %q, want MF Legacy", team)
+	}
+}
+
+func TestBuildScopeDefersTypeIDToDetails(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	board := []byte(`{
+	  "entityData": {"statuses": {"10202": {"statusName": "In Development"}}},
+	  "issues": [{"key": "MRW-1", "statusId": "10202", "summary": "Type only id", "typeId": "10001", "assignee": "acct-1"}]
+	}`)
+	src := newFakeSource(board)
+	src.issues["MRW-1"] = makeScopeIssueJSON("MRW-1", "Type only id", "In Development", "2026-12-18", "", "")
+	opts := baseOptions(now)
+	opts.Scope = Scope{IssueTypes: []string{"Story"}, UserAccountID: "acct-1"}
+	report, err := Build(context.Background(), src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.UATWindow) != 1 || report.UATWindow[0].Key != "MRW-1" {
+		t.Fatalf("UATWindow = %+v, want MRW-1", report.UATWindow)
+	}
+}
+
+func TestBuildScopeDimensionFilters(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	board := []byte(`{
+	  "entityData": {"statuses": {"10202": {"statusName": "In Development"}}},
+	  "issues": [
+	    {"key": "MRW-1", "statusId": "10202", "summary": "Match", "typeId": "10001", "assignee": "acct-1"},
+	    {"key": "MRW-2", "statusId": "10202", "summary": "Wrong feature", "typeId": "10001", "assignee": "acct-1"},
+	    {"key": "MRW-3", "statusId": "10202", "summary": "Wrong category", "typeId": "10001", "assignee": "acct-1"},
+	    {"key": "MRW-4", "statusId": "10202", "summary": "Wrong product", "typeId": "10001", "assignee": "acct-1"}
+	  ]
+	}`)
+	src := newFakeSource(board)
+	issue := func(key, feature, category, product string) []byte {
+		dates := dateSpan("customfield_10415", "2026-12-18")
+		details := `<span id="type-val">Story</span>` +
+			`<div id="customfield_10338-val">` + feature + `</div>` +
+			`<div id="customfield_10409-val">` + category + `</div>` +
+			`<div id="customfield_10450-val">` + product + `</div>`
+		people := `<span id="issue_summary_assignee_acct-1">Test User</span>`
+		return makeIssueJSONPanels(key, key, "In Development", dates, details, people)
+	}
+	src.issues["MRW-1"] = issue("MRW-1", "MF", "Technical Improvements", "MF-FI")
+	src.issues["MRW-2"] = issue("MRW-2", "Other", "Technical Improvements", "MF-FI")
+	src.issues["MRW-3"] = issue("MRW-3", "MF", "Defect", "MF-FI")
+	src.issues["MRW-4"] = issue("MRW-4", "MF", "Technical Improvements", "Other")
+	opts := baseOptions(now)
+	opts.Scope = Scope{
+		BusinessFeatures:  []string{"MF"},
+		RequestCategories: []string{"Technical Improvements"},
+		Products:          []string{"MF-FI"},
+	}
+	report, err := Build(context.Background(), src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.UATWindow) != 1 || report.UATWindow[0].Key != "MRW-1" {
+		t.Fatalf("UATWindow = %+v, want only MRW-1", report.UATWindow)
+	}
+	if report.Counts.InDevelopment != 1 {
+		t.Fatalf("InDevelopment = %d, want 1", report.Counts.InDevelopment)
+	}
+}
+
+func TestBuildPropagatesActualUAT(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	board := []byte(`{
+	  "entityData": {"statuses": {"10202": {"statusName": "In Development"}}},
+	  "issues": [{"key": "MRW-1", "statusId": "10202", "summary": "Actual", "typeId": "10001"}]
+	}`)
+	src := newFakeSource(board)
+	dates := dateSpan("customfield_10415", "2026-12-18") + dateSpan("customfield_10420", "2026-12-20")
+	src.issues["MRW-1"] = makeIssueJSON("MRW-1", "Actual", "In Development", dates, "")
+	report, err := Build(context.Background(), src, baseOptions(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.UATWindow) != 1 || report.UATWindow[0].ActualUAT != "2026-12-20" {
+		t.Fatalf("UATWindow = %+v", report.UATWindow)
+	}
+}
+
+func TestScopeLabelAndAliasDeterminism(t *testing.T) {
+	if got := scopeLabel(Scope{UserDisplayName: "Alice"}); got != "" {
+		t.Fatalf("display-name-only scope label = %q, want empty", got)
+	}
+	if got := scopeLabel(Scope{ActiveQuickFilter: true}); got != "quick filter" {
+		t.Fatalf("quick filter scope label = %q", got)
+	}
+	if got := scopeLabel(Scope{UserAccountID: "123", UserDisplayName: "Alice", OnlyMyIssues: true}); got != "user=Alice (123); only my issues" {
+		t.Fatalf("scope label = %q", got)
+	}
+	aliases := map[string]string{"MF": "MF Legacy", "mf": "Other"}
+	if !matchAliased("MF", []string{"MF Legacy"}, aliases) {
+		t.Fatal("matchAliased should match any matching alias label")
+	}
+	if got := deliveryTeamLabel("MF", aliases); got != "MF Legacy" {
+		t.Fatalf("deliveryTeamLabel = %q, want deterministic MF Legacy", got)
+	}
+}
+
+func TestBuildOnlyMyIssuesSkipsHidden(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	board := []byte(`{
+	  "entityData": {"statuses": {"10202": {"statusName": "In Development"}}},
+	  "issues": [
+	    {"key": "MRW-1", "statusId": "10202", "summary": "Visible", "hidden": false},
+	    {"key": "MRW-2", "statusId": "10202", "hidden": true}
+	  ]
+	}`)
+	src := newFakeSource(board)
+	src.issues["MRW-1"] = makeIssueJSON("MRW-1", "Visible", "In Development", dateSpan("customfield_10415", "2026-12-18"), "")
+	opts := baseOptions(now)
+	opts.Scope = Scope{OnlyMyIssues: true, ActiveQuickFilter: true}
+	report, err := Build(context.Background(), src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Counts.InDevelopment != 1 || len(report.UATWindow) != 1 || report.UATWindow[0].Key != "MRW-1" {
+		t.Fatalf("report = %+v", report)
+	}
 }

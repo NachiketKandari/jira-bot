@@ -44,9 +44,9 @@ Source: `sanitized capture sample` (captured 2026-12-16). This document is deriv
 - **Method:** `GET`
 - **Path:** `/rest/gadget/1.0/twodimensionalfilterstats/generate`
 - **Query parameters (exact observed names/values):**
-  - `filterId=filter-1`
+  - `filterId=filter-15046`
   - `xstattype=statuses`
-  - `ystattype=customfield_90000` (Product)
+  - `ystattype=customfield_11423` (Product)
   - `sortDirection=desc`
   - `sortBy=total`
   - `numberToShow=50`
@@ -61,7 +61,7 @@ Source: `sanitized capture sample` (captured 2026-12-16). This document is deriv
 {
   "filter": {
     "filterTitle": "Example_Dashboard",
-    "filterUrl": "https://tracker.example.test/issues/?filter=1",
+    "filterUrl": "https://tracker.example.test/issues/?filter=15046",
     "empty": false
   },
   "xHeading": "Status",
@@ -104,7 +104,7 @@ Observed cell markup format (product and total rows alike):
 ```
 
 - The number is the **visible anchor text**, e.g. `2`. Extract with an HTML parser (preferred) or a narrow regex such as `>([0-9]+)</a>` / locating the text inside the `<a ...>` element.
-- Do **not** scan all digits in the `markup` string: the `href` JQL contains other numbers (e.g. project `1`, filter `1`, dates `2026-12-17 12:05`, `customfield_90000` etc.) that are not the count.
+- Do **not** scan all digits in the `markup` string: the `href` JQL contains other numbers (e.g. project id, filter id, dates like `2026-12-17 12:05`, product text, etc.) that are not the count.
 - Handle zero as `0`; observed sample includes `0`.
 
 ### Sample observed values (capture date 2026-12-16)
@@ -158,7 +158,7 @@ Top-level fields observed:
   - `statuses`: map of string statusId -> status metadata
   - `priorities`: map priorityId -> `{priorityName, priorityUrl}`
   - `types`: map typeId -> `{typeUrl, typeName}` (captured `10001 -> Story`)
-  - `epics`: map epicId -> `{epicField: {id:"customfield_90104", label:"Epic", editable:false, renderer:"epiclink", epicKey, epicColor, text}}`
+  - `epics`: map epicId -> `{epicField: {id:"customfield_10104", label:"Epic", editable:false, renderer:"epiclink", epicKey, epicColor, text}}`
 - `rankCustomFieldId`: `10107`
 - `sprints`: array; captured one active sprint example: `{id:1497, sequence:1497, rapidViewId:88, name:"Sprint 1", state:"ACTIVE", startDate, endDate, issuesIds:[...]}`
 - `supportsPages`: `false`
@@ -187,7 +187,7 @@ Conditionally present:
 - `assigneeName` (display name string)
 - `avatarUrl`
 - `epicId` (string id) and `epic` (epic key, e.g. `"EPIC-1"`)
-- `estimateStatistic`: `{ "statFieldId": "customfield_90110", "statFieldValue": { "value": <number>, "text": "<number>" } }`, or `statFieldValue: {}` when unset; occasionally whole `estimateStatistic` absent
+- `estimateStatistic`: `{ "statFieldId": "customfield_10110", "statFieldValue": { "value": <number>, "text": "<number>" } }`, or `statFieldValue: {}` when unset; occasionally whole `estimateStatistic` absent
 - `fixVersions`: array (empty `[]` in capture)
 - `projectId`: number (captured `10407`)
 - `extraFields`: array of field objects (observed **only on visible/`hidden:false` issues**; absent on hidden issues)
@@ -202,11 +202,11 @@ Hidden vs visible issues (capture counts):
 
 Each entry is an object with `id`, `label`, `editable`, `renderer`, and value fields. Observed:
 
-- `customfield_90401`, label `"Delivery Team"`, renderer `"html"`, `html` value observed as `"Team A"` or `"Core"`.
-- `customfield_90409`, label `"Request Category"`, renderer `"html"`, `html` value observed as `"Technical Improvements"` or `""` (empty).
+- `customfield_10401`, label `"Delivery Team"`, renderer `"html"`, values include `MF New` and `MF` (operator-facing alias can map `MF` to `MF Legacy`).
+- `customfield_10409`, label `"Request Category"`, renderer `"html"`, values include `"Technical Improvements"` or `""` (empty).
 - `status`, label `"Status"`, renderer `"status"`, `text` e.g. `"IN UAT"`, `statusEntry`: `{id, name, description, iconUrl, statusCategory:{id,key,colorName}}`.
 
-Caveat for "Team A check": `Delivery Team` is only exposed in `extraFields` on `hidden:false` issues in this capture. If you need Delivery Team for hidden issues, the backlog response alone is insufficient; the per-issue endpoint (section 4) exposes `customfield_90401` in its Details HTML. Also, the mapping `activeQuickFilters=95 -> "My Issues"` is inferred from capture context; the response payload does not label quick filters.
+Caveat for filtered board views: `Delivery Team` is only exposed in `extraFields` on `hidden:false` issues in this capture. If you need Delivery Team for hidden issues, the backlog response alone is insufficient; the per-issue endpoint (section 4) exposes `customfield_10401` in its Details HTML. Also, the mapping `activeQuickFilters=95 -> "My Issues"` is inferred from capture context; the response payload does not label quick filters. Hidden issues are skipped when an only-my-issues/quick-filter view is active.
 
 ### Determining an issue's status reliably
 
@@ -288,55 +288,55 @@ Key points:
 - `issue.fields` is an **empty array** in this response (`loadFields=false`). Custom fields do **not** live under `issue.fields`; they are rendered HTML fragments inside `panels.leftPanels[].html` and `panels.rightPanels[].html`.
 - Panel lookup: find panel by `id` (or `completeKey`) and parse its `html` string.
 
-### Extraction rule: Planned UAT Date (customfield_90415) — MRW-769
+### Extraction rule: Planned UAT Date (customfield_10415) — MRW-769
 
 - Panel: `panels.rightPanels` where `id == "datesmodule"` (completeKey `com.atlassian.jira.jira-view-issue-plugin:datesmodule`).
-- In that panel's `html`, find span with `id="customfield_90415-val"` (label `Planned UAT Date:`), then read the `<time>` inside it:
-  - Observed markup: `<span ... id="customfield_90415-val" ...><span title="28/Sep/26"><time datetime="2026-09-28">28/Sep/26</time></span></span>`
+- In that panel's `html`, find span with `id="customfield_10415-val"` (label `Planned UAT Date:`), then read the `<time>` inside it:
+  - Observed markup: `<span ... id="customfield_10415-val" ...><span title="28/Sep/26"><time datetime="2026-09-28">28/Sep/26</time></span></span>`
   - **Value rule:** extract `datetime` attribute matching `YYYY-MM-DD`, i.e. `2026-09-28` for MRW-769.
-  - Robust approach: locate `id="customfield_90415-val"` in `datesmodule` HTML, then within that element find `<time[^>]*datetime="([0-9]{4}-[0-9]{2}-[0-9]{2})"` (strip tags if value absent). An empty field is expected to have no `<time>`; treat as empty/null (not observed empty in capture).
-  - The sibling `title="28/Sep/26"` and visible text `28/Sep/26` use `dd/Mon/yy` display format; prefer the ISO `datetime` attribute.
+  - Robust approach: locate `id="customfield_10415-val"` in `datesmodule` HTML, then within that element prefer `<time[^>]*datetime="..."` (supporting date-only and ISO date-time values by taking the `YYYY-MM-DD` calendar prefix), then fall back to the `title` attribute or normalized visible text. Supported display formats include `DD/Mon/YY` (`28/Sep/26`) and day-first numeric `DD/MM/YYYY` (`22/06/2026`, `02/06/2026` -> 2 June). An empty field has no value; treat as empty/null (not observed empty in capture).
+  - Do not scan past the closing tag of the field element; a missing/empty field must not pick up a sibling date.
 
-### Extraction rule: Amended UAT Date (customfield_90416) — MRW-769
+### Extraction rule: Amended UAT Date (customfield_10416) — MRW-769
 
 - Same `datesmodule` panel/HTML.
-- Find span with `id="customfield_90416-val"` (label `Amended UAT Date:`), extract the `<time datetime="YYYY-MM-DD">` inside:
-  - Observed markup: `<span ... id="customfield_90416-val" ...><span title="08/Oct/26"><time datetime="2026-10-08">08/Oct/26</time></span></span>`
+- Find span with `id="customfield_10416-val"` (label `Amended UAT Date:`), extract the `<time datetime="YYYY-MM-DD">` inside:
+  - Observed markup: `<span ... id="customfield_10416-val" ...><span title="08/Oct/26"><time datetime="2026-10-08">08/Oct/26</time></span></span>`
   - **Value rule:** `2026-10-08` for MRW-769.
-  - Same regex approach as 10415, scoped to `id="customfield_90416-val"` within `datesmodule` HTML.
+  - Same regex approach as 10415, scoped to `id="customfield_10416-val"` within `datesmodule` HTML.
 
-### Extraction rule: InfoSec Status (customfield_90435) — MRW-769
+### Extraction rule: InfoSec Status (customfield_10435) — MRW-769
 
 - Panel: `panels.leftPanels` where `id == "details-module"` (completeKey `com.atlassian.jira.jira-view-issue-plugin:details-module`).
-- In that panel's `html`, find element with `id="customfield_90435-val"` (inside the `InfoSec` customfield tab, `customfield-panel-4`; label `InfoSec Status:`).
-  - Observed markup includes: `<div id="customfield_90435-val" class="value type-select" ...> Required-Pending </div>`
+- In that panel's `html`, find element with `id="customfield_10435-val"` (inside the `InfoSec` customfield tab, `customfield-panel-4`; label `InfoSec Status:`).
+  - Observed markup includes: `<div id="customfield_10435-val" class="value type-select" ...> Required-Pending </div>`
   - **Value rule:** inner text, trimmed/whitespace-normalized -> `"Required-Pending"` for MRW-769.
-  - Robust regex: `<div[^>]*id="customfield_90435-val"[^>]*>([\s\S]*?)</div>`, then strip tags/HTML entities and trim whitespace. Do not assume only `Required-Pending` is possible; treat as an open select value.
+  - Robust regex: `<div[^>]*id="customfield_10435-val"[^>]*>([\s\S]*?)</div>`, then strip tags/HTML entities and trim whitespace. Do not assume only `Required-Pending` is possible; treat as an open select value.
 
 ### Other useful fields in the same response
 
 - Top-level issue fields: `issue.key`, `issue.id` (133175), `issue.status.name` / `issue.status.id`, `issue.summary`, `issue.project.key` / `issue.project.name`.
 - **Details panel (`leftPanels[id=details-module]`)** — custom fields via `id="customfield_<id>-val"`:
-  - `customfield_90401` Delivery Team = `Team A`
-  - `customfield_90409` Request Category = `Technical Improvements`
-  - `customfield_90435` InfoSec Status = `Required-Pending`
-  - `customfield_90402` UAT Days = `3`
-  - `customfield_90109` Sprint = `Sprint 1`
-  - `customfield_90108` Epic Link = `EPIC-1` (link text `Example Project - OTP Generation and validation`)
-  - `customfield_90110` Story Points = `8`
-  - `customfield_90411` Planned Dev Efforts = `28`; `customfield_90412` Planned QA Efforts = `0`; `customfield_90500` Total Efforts = `28`
+  - `customfield_10401` Delivery Team = `MF New`
+  - `customfield_10409` Request Category = `Technical Improvements`
+  - `customfield_10435` InfoSec Status = `Required-Pending`
+  - `customfield_10402` UAT Days = `3`
+  - `customfield_10109` Sprint = `Sprint 1`
+  - `customfield_10108` Epic Link = `EPIC-1` (link text `Example Project - OTP Generation and validation`)
+  - `customfield_10110` Story Points = `8`
+  - `customfield_10411` Planned Dev Efforts = `28`; `customfield_10412` Planned QA Efforts = `0`; `customfield_10500` Total Efforts = `28`
   - `customfield_12700` Actual Business UAT Days = `36`; `customfield_12701` Actual Tech UAT Days = `0`
-  - `customfield_90426` Dev Hold Reason = `Business De-Priortization`
-  - `customfield_90338` Business Feature = `Core`; `customfield_90339` Business Unit = `Tech`; `customfield_11733` Key Project = `Key Project`
+  - `customfield_10426` Dev Hold Reason = `Business De-Priortization`
+  - `customfield_10338` Business Feature = `MF`; `customfield_10339` Business Unit = `Tech`; `customfield_11733` Key Project = `Key Project`
   - `customfield_13000` Vendor Impact = `None`; `customfield_13001` Initial Guestimate Efforts = `None`
-  - `customfield_90403` Regulatory Compliance = `No`; `customfield_90406` Story Qualification = `Yes`; `customfield_12100` Accessibility Compliance = `Not Required`; `customfield_90909` CTO Approval = `Approved`; `customfield_12600` Production Release Required? = `Yes`
+  - `customfield_10403` Regulatory Compliance = `No`; `customfield_10406` Story Qualification = `Yes`; `customfield_12100` Accessibility Compliance = `Not Required`; `customfield_10909` CTO Approval = `Approved`; `customfield_12600` Production Release Required? = `Yes`
   - `labels-133175-value` = `None`; type = Story; priority = Medium
 - **Dates panel (`rightPanels[id=datesmodule]`)** — other date fields present for MRW-769:
-  - `customfield_90413` Planned Dev Start = `2026-09-22`; `customfield_90414` Planned Dev End = `2026-09-25`
-  - `customfield_90415` Planned UAT = `2026-09-28`; `customfield_90416` Amended UAT = `2026-10-08`
-  - `customfield_90417` Planned Prod Ready = `2026-10-01`; `customfield_11100` Amended Prod Ready = `2026-10-13`
-  - `customfield_90418` Actual Dev Start = `2026-09-22`; `customfield_90419` Actual Dev End = `2026-10-24`
-  - `customfield_90420` Actual UAT = `2026-10-24`; `customfield_90427` Dev Hold Date = `2026-09-28`; `customfield_90428` Dev Off-Hold Date = `2026-09-30`
+  - `customfield_10413` Planned Dev Start = `2026-09-22`; `customfield_10414` Planned Dev End = `2026-09-25`
+  - `customfield_10415` Planned UAT = `2026-09-28`; `customfield_10416` Amended UAT = `2026-10-08`
+  - `customfield_10417` Planned Prod Ready = `2026-10-01`; `customfield_11100` Amended Prod Ready = `2026-10-13`
+  - `customfield_10418` Actual Dev Start = `2026-09-22`; `customfield_10419` Actual Dev End = `2026-10-24`
+  - `customfield_10420` Actual UAT = `2026-10-24`; `customfield_10427` Dev Hold Date = `2026-09-28`; `customfield_10428` Dev Off-Hold Date = `2026-09-30`
   - Created `datetime="2026-09-21T13:23:15+0530"`; Updated `datetime="2026-12-16T04:04:42+0530"`
 - **Other panels:** `descriptionmodule` contains description HTML; `peoplemodule` contains Assignee/Reporter/Original Requester; `attachmentmodule`, `linkingmodule`, `jttp-issue-section` (timetracker), `activitymodule`, `addcommentmodule`, `timetrackingmodule`, `greenhopper-agile-issue-web-panel` (active sprint), `bamboo-deployment-projects-right` (unrelated). The response also embeds `atl_token` (handle as secret/session token).
 
@@ -349,13 +349,13 @@ Key points:
 | issue.status.name | IN UAT |
 | issue.status.id | 10208 |
 | issue.summary | Example Project - OTP implementation logging  (trailing space in capture) |
-| Planned UAT Date (customfield_90415) | 2026-09-28 |
-| Amended UAT Date (customfield_90416) | 2026-10-08 |
-| InfoSec Status (customfield_90435) | Required-Pending |
-| Delivery Team (customfield_90401) | Team A |
-| Request Category (customfield_90409) | Technical Improvements |
-| Sprint (customfield_90109) | Sprint 1 |
-| Epic Link (customfield_90108) | EPIC-1 |
+| Planned UAT Date (customfield_10415) | 2026-09-28 |
+| Amended UAT Date (customfield_10416) | 2026-10-08 |
+| InfoSec Status (customfield_10435) | Required-Pending |
+| Delivery Team (customfield_10401) | MF New |
+| Request Category (customfield_10409) | Technical Improvements |
+| Sprint (customfield_10109) | Sprint 1 |
+| Epic Link (customfield_10108) | EPIC-1 |
 
 ---
 
@@ -376,7 +376,7 @@ Key points:
 {
   "issueTable": {
     "columnSortJql": {
-      "customfield_90423": "... ORDER BY cf[10423] ASC",
+      "customfield_10423": "... ORDER BY cf[10423] ASC",
       "issuekey": "... ORDER BY key ASC",
       "created": "... ORDER BY created DESC",
       "description": "... ORDER BY description ASC",
@@ -396,7 +396,7 @@ Key points:
     "title": "",
     "total": 1,
     "url": "",
-    "columns": ["issuekey", "status", "created", "updated", "customfield_90423", "description"],
+    "columns": ["issuekey", "status", "created", "updated", "customfield_10423", "description"],
     "columnConfig": "USER"
   },
   "warnings": []
@@ -404,7 +404,7 @@ Key points:
 ```
 
 - `table` is rendered HTML with rows (e.g. `<tr id="issuerow145433" data-issuekey="CCB-5761">`) and status lozenges; it is not a clean structured issue list.
-- Columns in capture are the user's saved column config (`columnConfig: "USER"`): Key, Status, Created, Updated, Actual Release Date (customfield_90423), Description — not Delivery Team, statusId, Planned/Amended UAT Date, or InfoSec Status.
+- Columns in capture are the user's saved column config (`columnConfig: "USER"`): Key, Status, Created, Updated, Actual Release Date (customfield_10423), Description — not Delivery Team, statusId, Planned/Amended UAT Date, or InfoSec Status.
 
 ### Usefulness for our two features
 

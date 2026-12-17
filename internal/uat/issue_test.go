@@ -17,16 +17,22 @@ func makeIssueJSON(key, summary, status, datesHTML, detailsHTML string) []byte {
 		key, summary, status, detailsHTML, datesHTML))
 }
 
+func makeIssueJSONPanels(key, summary, status, datesHTML, detailsHTML, peopleHTML string) []byte {
+	return []byte(fmt.Sprintf(
+		`{"issue":{"key":%q,"summary":%q,"status":{"name":%q}},"panels":{"leftPanels":[{"id":"details-module","html":%q}],"rightPanels":[{"id":"datesmodule","html":%q},{"id":"peoplemodule","html":%q}]},"fields":[]}`,
+		key, summary, status, detailsHTML, datesHTML, peopleHTML))
+}
+
 func TestParseIssueDetailsExtractsFields(t *testing.T) {
 	datesHTML := `<div>
-	  <span data-name="Planned UAT Date" id="customfield_90415-val"><span title="28/Sep/26"><time datetime="2026-09-28">28/Sep/26</time></span></span>
-	  <span id='customfield_90416-val'><span title="08/Oct/26"><time datetime='2026-10-08'>08/Oct/26</time></span></span>
+	  <span data-name="Planned UAT Date" id="customfield_10415-val"><span title="28/Sep/26"><time datetime="2026-09-28">28/Sep/26</time></span></span>
+	  <span id='customfield_10416-val'><span title="08/Oct/26"><time datetime='2026-10-08'>08/Oct/26</time></span></span>
 	</div>`
-	detailsHTML := `<div id="customfield_90435-val" class="value type-select">
+	detailsHTML := `<div id="customfield_10435-val" class="value type-select">
 	  <span>Required-</span><span>Pending</span> &amp;   reviewed
 	</div>`
 	data := makeIssueJSON("MRW-769", "Some summary", "IN UAT", datesHTML, detailsHTML)
-	got, err := ParseIssueDetails(data, "customfield_90415", "customfield_90416", "customfield_90435")
+	got, err := ParseIssueDetails(data, "customfield_10415", "customfield_10416", "customfield_10435")
 	if err != nil {
 		t.Fatalf("ParseIssueDetails error: %v", err)
 	}
@@ -44,9 +50,113 @@ func TestParseIssueDetailsExtractsFields(t *testing.T) {
 	}
 }
 
+func TestParseIssueDetailsDateFormatsAndFallbacks(t *testing.T) {
+	cases := []struct {
+		name string
+		html string
+		want string
+	}{
+		{name: "captured datetime", html: `<span id="cf-val"><span title="28/Sep/26"><time datetime="2026-09-28">28/Sep/26</time></span></span>`, want: "2026-09-28"},
+		{name: "datetime with time and offset", html: `<span id="cf-val"><time datetime="2026-09-21T13:23:15+0530">x</time></span>`, want: "2026-09-21"},
+		{name: "title fallback numeric day first", html: `<span id="cf-val"><span title="22/06/2026">x</span></span>`, want: "2026-06-22"},
+		{name: "text fallback DD/MM/YYYY day first", html: `<span id="cf-val">22/06/2026</span>`, want: "2026-06-22"},
+		{name: "text fallback ambiguous day first", html: `<span id="cf-val">02/06/2026</span>`, want: "2026-06-02"},
+		{name: "title fallback DD/Mon/YY", html: `<span id="cf-val"><span title="28/Sep/26">28/Sep/26</span></span>`, want: "2026-09-28"},
+		{name: "title on field element", html: `<span id="cf-val" title="28/Sep/26"></span>`, want: "2026-09-28"},
+		{name: "time element carries id and datetime", html: `<time id="cf-val" datetime="2026-09-29">x</time>`, want: "2026-09-29"},
+		{name: "text fallback time suffix", html: `<span id="cf-val">21/Sep/26 1:23 PM</span>`, want: "2026-09-21"},
+		{name: "title fallback after non-date title", html: `<span id="cf-val"><span title="not a date"></span><span title="28/Sep/26">x</span></span>`, want: "2026-09-28"},
+		{name: "quoted greater-than in attribute", html: `<span id="cf-val" data-note="a > b" title="28/Sep/26"></span>`, want: "2026-09-28"},
+		{name: "data-title and data-datetime ignored", html: `<span id="cf-val" data-title="2026-09-28"></span><span data-id="cf-val"><time data-datetime="2026-09-29">x</time></span>`, want: ""},
+		{name: "invalid calendar date preserved", html: `<span id="cf-val">2026-02-30</span>`, want: "2026-02-30"},
+		{name: "empty", html: `<span id="cf-val"></span>`, want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data := makeIssueJSON("MRW-1", "S", "In Development", tc.html, "")
+			got, err := ParseIssueDetailsWithFields(data, IssueFieldIDs{PlannedUAT: "cf"})
+			if err != nil {
+				t.Fatalf("ParseIssueDetailsWithFields: %v", err)
+			}
+			if got.PlannedUAT != tc.want {
+				t.Errorf("planned = %q, want %q", got.PlannedUAT, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseIssueDetailsScopingBoundaries(t *testing.T) {
+	// Empty planned field must not pick up the sibling amended date.
+	dates := `<span id="customfield_10415-val"></span><span id="customfield_10416-val"><time datetime="2026-10-08">08/Oct/26</time></span>`
+	data := makeIssueJSON("MRW-1", "S", "In Development", dates, "")
+	got, err := ParseIssueDetailsWithFields(data, IssueFieldIDs{PlannedUAT: "customfield_10415", AmendedUAT: "customfield_10416"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PlannedUAT != "" || got.AmendedUAT != "2026-10-08" {
+		t.Fatalf("dates = planned %q amended %q", got.PlannedUAT, got.AmendedUAT)
+	}
+
+	// Unclosed field must not bleed into the next sibling.
+	dates = `<span id="customfield_10415-val"><span id="customfield_10416-val"><time datetime="2026-10-08">08/Oct/26</time></span>`
+	data = makeIssueJSON("MRW-2", "S", "In Development", dates, "")
+	got, err = ParseIssueDetailsWithFields(data, IssueFieldIDs{PlannedUAT: "customfield_10415", AmendedUAT: "customfield_10416"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PlannedUAT != "" {
+		t.Fatalf("unclosed planned field bled into sibling: %q", got.PlannedUAT)
+	}
+
+	// data-id and a longer field id must not match.
+	dates = `<span data-id="customfield_10415-val"><time datetime="2026-09-01">x</time></span><span id="customfield_104150-val"><time datetime="2026-09-02">x</time></span>`
+	data = makeIssueJSON("MRW-3", "S", "In Development", dates, "")
+	got, err = ParseIssueDetailsWithFields(data, IssueFieldIDs{PlannedUAT: "customfield_10415"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PlannedUAT != "" {
+		t.Fatalf("decoy field matched: %q", got.PlannedUAT)
+	}
+}
+
+func TestParseIssueDetailsWithDimensionFields(t *testing.T) {
+	detailsHTML := `<div>
+	  <span id="type-val" class="value"> Story </span>
+	  <div id="customfield_10401-val"> MF New </div>
+	  <div id="customfield_10338-val"> MF </div>
+	  <div id="customfield_10409-val"> Technical Improvements </div>
+	  <div id="customfield_10435-val"> Required-Pending </div>
+	</div>`
+	peopleHTML := `<div id="assignee-val">
+	  <span data-id="issue_summary_assignee_decoy">Decoy</span>
+	  <span id="issue_summary_assignee_12345" rel="12345">Test User</span>
+	</div>`
+	datesHTML := `<span id="customfield_10415-val">22/06/2026</span>`
+	data := makeIssueJSONPanels("MRW-9", "S", "In Development", datesHTML, detailsHTML, peopleHTML)
+	got, err := ParseIssueDetailsWithFields(data, IssueFieldIDs{
+		PlannedUAT:      "customfield_10415",
+		InfoSecStatus:   "customfield_10435",
+		DeliveryTeam:    "customfield_10401",
+		BusinessFeature: "customfield_10338",
+		RequestCategory: "customfield_10409",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.IssueType != "Story" || got.DeliveryTeam != "MF New" || got.BusinessFeature != "MF" ||
+		got.RequestCategory != "Technical Improvements" || got.InfoSecStatus != "Required-Pending" ||
+		got.AssigneeID != "12345" {
+		t.Fatalf("unexpected details: %+v", got)
+	}
+	if got.PlannedUAT != "2026-06-22" {
+		t.Fatalf("planned = %q", got.PlannedUAT)
+	}
+}
+
 func TestParseIssueDetailsMissingPanelsAndFields(t *testing.T) {
 	// Missing panels entirely.
-	got, err := ParseIssueDetails([]byte(`{"issue":{"key":"MRW-1","summary":"S","status":{"name":"In Development"}}}`), "customfield_90415", "customfield_90416", "customfield_90435")
+	got, err := ParseIssueDetails([]byte(`{"issue":{"key":"MRW-1","summary":"S","status":{"name":"In Development"}}}`), "customfield_10415", "customfield_10416", "customfield_10435")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -55,23 +165,13 @@ func TestParseIssueDetailsMissingPanelsAndFields(t *testing.T) {
 	}
 
 	// Empty field ids must not match anything.
-	datesHTML := `<span id="customfield_90415-val"><time datetime="2026-09-28">x</time></span>`
+	datesHTML := `<span id="customfield_10415-val"><time datetime="2026-09-28">x</time></span>`
 	got, err = ParseIssueDetails(makeIssueJSON("MRW-2", "S", "In Development", datesHTML, ""), "", "", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if got.PlannedUAT != "" || got.AmendedUAT != "" {
 		t.Errorf("expected empty dates with empty field ids: %#v", got)
-	}
-
-	// Scoping: a date far away from the requested field id is not picked up.
-	datesHTML = `<span id="customfield_90415-val"></span><span id="customfield_90416-val"><time datetime="2026-10-08">x</time></span>`
-	got, err = ParseIssueDetails(makeIssueJSON("MRW-3", "S", "In Development", datesHTML, ""), "customfield_90415", "customfield_90416", "customfield_90435")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got.PlannedUAT != "" || got.AmendedUAT != "2026-10-08" {
-		t.Errorf("dates should be scoped: %#v", got)
 	}
 }
 
@@ -88,7 +188,7 @@ func TestParseIssueDetailsRealFixture(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}
-	got, err := ParseIssueDetails(data, "customfield_90415", "customfield_90416", "customfield_90435")
+	got, err := ParseIssueDetails(data, "customfield_10415", "customfield_10416", "customfield_10435")
 	if err != nil {
 		t.Fatalf("ParseIssueDetails error: %v", err)
 	}

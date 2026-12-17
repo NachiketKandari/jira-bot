@@ -59,6 +59,49 @@ func TestParseBoardResolvesStatusesAndDedupes(t *testing.T) {
 	}
 }
 
+func TestParseBoardMetadataAndExtraFields(t *testing.T) {
+	data := []byte(`{
+	  "entityData": {
+	    "statuses": {"10202": {"statusName": "In Development"}},
+	    "types": {"10001": {"typeName": "Story"}}
+	  },
+	  "projects": [{"id": 10407, "key": "MRW", "name": "Example"}],
+	  "issues": [
+	    {"key": "MRW-1", "statusId": "10202", "summary": "Metadata", "assignee": "acct-1", "assigneeName": "Test User",
+	     "typeId": "10001", "projectId": 10407,
+	     "extraFields": [
+	       {"id": "customfield_10401", "label": "Delivery Team", "html": "<p>MF&nbsp;New</p>"},
+	       {"label": "Request Category", "text": "Technical Improvements"},
+	       {"id": "status", "text": "Ignored"}
+	     ]},
+	    {"key": "MRW-2", "statusId": "10202", "summary": "Fallback project", "typeId": "10001"}
+	  ]
+	}`)
+	board, err := ParseBoard(data)
+	if err != nil {
+		t.Fatalf("ParseBoard: %v", err)
+	}
+	if len(board.Issues) != 2 {
+		t.Fatalf("issues = %d", len(board.Issues))
+	}
+	first := board.Issues[0]
+	if first.Assignee != "acct-1" || first.AssigneeName != "Test User" || first.Type != "Story" || first.ProjectKey != "MRW" {
+		t.Fatalf("metadata = %+v", first)
+	}
+	if first.ExtraFields["customfield_10401"] != "MF New" {
+		t.Errorf("delivery team = %q", first.ExtraFields["customfield_10401"])
+	}
+	if first.ExtraFields["Request Category"] != "Technical Improvements" {
+		t.Errorf("label fallback extra field = %q", first.ExtraFields["Request Category"])
+	}
+	if _, ok := first.ExtraFields["status"]; ok {
+		t.Error("status extra field should be ignored")
+	}
+	if board.Issues[1].ProjectKey != "MRW" {
+		t.Errorf("project key fallback = %q", board.Issues[1].ProjectKey)
+	}
+}
+
 func TestParseBoardErrorsAndEmpty(t *testing.T) {
 	for _, tc := range []struct {
 		name string

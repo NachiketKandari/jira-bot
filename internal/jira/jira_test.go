@@ -230,6 +230,9 @@ func TestFetchBoard(t *testing.T) {
 		if req.Header.Get("X-Atlassian-Greenhopper-Gadget") != "false" {
 			t.Fatalf("greenhopper header = %q", req.Header.Get("X-Atlassian-Greenhopper-Gadget"))
 		}
+		if req.Header.Get("Content-Type") != "application/json" {
+			t.Fatalf("Content-Type = %q", req.Header.Get("Content-Type"))
+		}
 		if req.Header.Get("Accept") != acceptJSONXHR {
 			t.Fatalf("Accept = %q", req.Header.Get("Accept"))
 		}
