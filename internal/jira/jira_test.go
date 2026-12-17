@@ -16,10 +16,6 @@ import (
 	"jira-automation/internal/config"
 )
 
-type fakeClock struct{ now time.Time }
-
-func (f fakeClock) Now() time.Time { return f.now }
-
 type trackedBody struct {
 	io.Reader
 	closed bool
@@ -55,14 +51,7 @@ func respond(req *http.Request, status int, body string) (*http.Response, *track
 
 func newCookieAuth(t *testing.T, cookie string) *auth.Provider {
 	t.Helper()
-	now := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
-	p, err := auth.New(config.Auth{
-		Cookie:         cookie,
-		TokenTTLDays:   30,
-		CookieMode:     "auto",
-		TokenStorePath: t.TempDir() + "/auth.json",
-		ExpirySkew:     config.Duration(10 * time.Minute),
-	}, fakeClock{now: now})
+	p, err := auth.New(config.Auth{Cookie: cookie})
 	if err != nil {
 		t.Fatalf("auth.New: %v", err)
 	}
@@ -373,16 +362,8 @@ func TestConfigHeadersOverrideDefaults(t *testing.T) {
 	}
 }
 
-func TestExpiredAuthPropagates(t *testing.T) {
-	now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
-	p, err := auth.New(config.Auth{
-		Token:          "secret-token",
-		TokenTTLDays:   30,
-		TokenIssuedAt:  "2026-01-01T00:00:00Z",
-		CookieMode:     "token",
-		ExpirySkew:     config.Duration(10 * time.Minute),
-		TokenStorePath: t.TempDir() + "/auth.json",
-	}, fakeClock{now: now})
+func TestMissingCookieFailsBeforeRequest(t *testing.T) {
+	p, err := auth.New(config.Auth{})
 	if err != nil {
 		t.Fatalf("auth.New: %v", err)
 	}
@@ -393,14 +374,11 @@ func TestExpiredAuthPropagates(t *testing.T) {
 		HTTP:    d,
 	})
 	_, err = c.FetchIssue(context.Background(), IssueRequest{Endpoint: "/issue", IssueKey: "X-1"})
-	if !errors.Is(err, auth.ErrExpired) {
-		t.Fatalf("error = %v, want ErrExpired", err)
+	if !errors.Is(err, auth.ErrNotConfigured) {
+		t.Fatalf("error = %v, want ErrNotConfigured", err)
 	}
 	if len(d.calls) != 0 {
 		t.Fatalf("doer called %d times, want 0", len(d.calls))
-	}
-	if strings.Contains(err.Error(), "secret-token") {
-		t.Fatalf("error leaked token: %v", err)
 	}
 }
 

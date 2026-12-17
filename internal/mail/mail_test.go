@@ -31,20 +31,24 @@ func mailConfig() config.Mail {
 	cfg := config.Default().Mail
 	cfg.Endpoint = "https://mail.example/send"
 	cfg.APIKey = "super-secret-key"
-	cfg.ToEmail = "ops@example.com"
+	cfg.Payload = config.MailPayload{
+		DocType: "TESTDOC",
+		JSONPayload: config.MailJSONPayload{
+			SequenceNumber:  "seq-test",
+			MatchAccount:    "acct-test",
+			ToEmailAddress:  "ops@example.test",
+			StatementDate:   "2026-01-02",
+			FileName:        "file-test",
+			CustomerName:    "Test Customer",
+			SchemeName:      "TEST",
+			OneTimePassword: "otp-test",
+		},
+	}
 	return cfg
 }
 
-type sentPayload struct {
-	DocType     string            `json:"docType"`
-	JSONPayload map[string]string `json:"jsonPayload"`
-}
-
-func TestSendRendersDefaultsAndPostsJSON(t *testing.T) {
+func TestSendExactConfiguredPayload(t *testing.T) {
 	cfg := mailConfig()
-	fixedNow := func() time.Time {
-		return time.Date(2026, 12, 16, 11, 40, 0, 0, time.UTC)
-	}
 	var gotReq *http.Request
 	var gotBody []byte
 	doer := roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -56,13 +60,8 @@ func TestSendRendersDefaultsAndPostsJSON(t *testing.T) {
 		gotBody = body
 		return response(http.StatusOK, `{"ok":true}`), nil
 	})
-	client := New(cfg, doer, fixedNow)
-	err := client.Send(context.Background(), Message{
-		Subject:      "3 submitted away from MF-FI",
-		Body:         "line1;line2",
-		MatchAccount: "acct-1",
-	})
-	if err != nil {
+	client := New(cfg, doer)
+	if err := client.Send(context.Background()); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	if gotReq == nil {
@@ -80,83 +79,47 @@ func TestSendRendersDefaultsAndPostsJSON(t *testing.T) {
 	if got := gotReq.Header.Get("x-api-key"); got != cfg.APIKey {
 		t.Errorf("x-api-key = %q", got)
 	}
-	var payload sentPayload
-	if err := json.Unmarshal(gotBody, &payload); err != nil {
-		t.Fatalf("request body not JSON: %v\n%s", err, gotBody)
+	if got := gotReq.Header.Get("Cookie"); got != "" {
+		t.Errorf("Cookie = %q, want empty", got)
 	}
-	if payload.DocType != "NOTIFY" {
-		t.Errorf("docType = %q", payload.DocType)
+	if got := gotReq.Header.Get("Authorization"); got != "" {
+		t.Errorf("Authorization = %q, want empty", got)
 	}
-	want := map[string]string{
-		"toEmailAddress":  "ops@example.com",
-		"statementDate":   "2026-12-16",
-		"fileName":        "ccb_2026-12-16_1",
-		"customerName":    "[Alert] 3 submitted away from MF-FI",
-		"schemeName":      "AUTOMATION",
-		"sequenceNumber":  "1",
-		"matchAccount":    "acct-1",
-		"oneTimePassword": "line1;line2",
+	wantBody := `{"docType":"TESTDOC","jsonPayload":{"sequenceNumber":"seq-test","matchAccount":"acct-test","toEmailAddress":"ops@example.test","statementDate":"2026-01-02","fileName":"file-test","customerName":"Test Customer","schemeName":"TEST","oneTimePassword":"otp-test"}}`
+	if string(gotBody) != wantBody {
+		t.Errorf("body = %s\nwant = %s", gotBody, wantBody)
 	}
-	for k, v := range want {
-		if payload.JSONPayload[k] != v {
-			t.Errorf("jsonPayload[%q] = %q, want %q", k, payload.JSONPayload[k], v)
-		}
-	}
-	if len(payload.JSONPayload) != len(want) {
-		t.Errorf("jsonPayload has %d keys, want %d: %v", len(payload.JSONPayload), len(want), payload.JSONPayload)
+	if len(gotReq.Header) != 2 {
+		t.Errorf("unexpected extra headers: %v", gotReq.Header)
 	}
 }
 
-func TestSendExplicitValuesAndNoDoublePrefix(t *testing.T) {
+func TestSendUsesConfiguredPayloadWithoutExtras(t *testing.T) {
 	cfg := mailConfig()
-	cfg.Payload = map[string]string{
-		"to":      "{{.To}}",
-		"subject": "{{.Subject}}",
-		"date":    "{{.Date}}",
-		"file":    "{{.FileName}}",
-		"seq":     "{{.Sequence}}",
-		"match":   "{{.MatchAccount}}",
-		"body":    "{{.Body}}",
-	}
-	var payload sentPayload
+	cfg.Payload.JSONPayload.ToEmailAddress = "ops@example.com"
+	cfg.Payload.JSONPayload.CustomerName = "Ops"
+	var raw []byte
 	doer := roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		body, _ := io.ReadAll(req.Body)
-		if err := json.Unmarshal(body, &payload); err != nil {
-			return nil, err
-		}
+		raw, _ = io.ReadAll(req.Body)
 		return response(http.StatusOK, "ok"), nil
 	})
-	client := New(cfg, doer, func() time.Time { return time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC) })
-	err := client.Send(context.Background(), Message{
-		To:           "custom@example.com",
-		Subject:      "[Alert] already prefixed",
-		Body:         "body",
-		Date:         "2026-01-02",
-		FileName:     "custom_file",
-		Sequence:     "7",
-		MatchAccount: "m-1",
-	})
-	if err != nil {
+	client := New(cfg, doer)
+	if err := client.Send(context.Background()); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	if payload.JSONPayload["to"] != "custom@example.com" ||
-		payload.JSONPayload["subject"] != "[Alert] already prefixed" ||
-		payload.JSONPayload["date"] != "2026-01-02" ||
-		payload.JSONPayload["file"] != "custom_file" ||
-		payload.JSONPayload["seq"] != "7" ||
-		payload.JSONPayload["match"] != "m-1" {
-		t.Errorf("payload = %v", payload.JSONPayload)
+	var parsed map[string]any
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatalf("request body not JSON: %v\n%s", err, raw)
 	}
-}
-
-func TestNewCopiesPayload(t *testing.T) {
-	cfg := mailConfig()
-	client := New(cfg, roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		return response(200, "ok"), nil
-	}), nil)
-	cfg.Payload["schemeName"] = "MUTATED"
-	if client.Payload["schemeName"] != "AUTOMATION" {
-		t.Errorf("client payload shares config map: %q", client.Payload["schemeName"])
+	if len(parsed) != 2 {
+		t.Fatalf("top-level keys = %v, want docType and jsonPayload only", parsed)
+	}
+	jp, ok := parsed["jsonPayload"].(map[string]any)
+	if !ok || len(jp) != 8 {
+		t.Fatalf("jsonPayload = %v, want exactly 8 fields", parsed["jsonPayload"])
+	}
+	if parsed["docType"] != "TESTDOC" || jp["toEmailAddress"] != "ops@example.com" || jp["customerName"] != "Ops" {
+		t.Errorf("payload = %s", raw)
 	}
 }
 
@@ -168,15 +131,15 @@ func TestSendConfigErrors(t *testing.T) {
 	})
 	cfg := mailConfig()
 	cfg.Endpoint = ""
-	client := New(cfg, doer, nil)
-	err := client.Send(context.Background(), Message{Subject: "s", Body: "b"})
+	client := New(cfg, doer)
+	err := client.Send(context.Background())
 	if err == nil || err.Error() != "mail endpoint not configured" {
 		t.Errorf("empty endpoint error = %v", err)
 	}
 	cfg = mailConfig()
 	cfg.APIKey = "  "
-	client = New(cfg, doer, nil)
-	err = client.Send(context.Background(), Message{Subject: "s", Body: "b"})
+	client = New(cfg, doer)
+	err = client.Send(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "api key") {
 		t.Errorf("empty api key error = %v", err)
 	}
@@ -184,65 +147,39 @@ func TestSendConfigErrors(t *testing.T) {
 		t.Errorf("HTTP calls = %d, want 0", calls)
 	}
 	var nilClient *Client
-	if err := nilClient.Send(context.Background(), Message{}); err == nil {
+	if err := nilClient.Send(context.Background()); err == nil {
 		t.Error("expected error for nil client")
 	}
 }
 
-func TestSendTemplateErrors(t *testing.T) {
-	cases := map[string]string{
-		"unknown":   "{{.DoesNotExist}}",
-		"malformed": "{{.Subject",
-	}
-	for name, tmpl := range cases {
-		t.Run(name, func(t *testing.T) {
+func TestSendRetriesOn5xxAnd429ThenSucceeds(t *testing.T) {
+	for _, status := range []int{http.StatusInternalServerError, http.StatusTooManyRequests} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
 			var calls int
-			cfg := mailConfig()
-			cfg.Payload = map[string]string{"bad": tmpl}
-			client := New(cfg, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			var bodies []string
+			doer := roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				calls++
-				return response(200, "ok"), nil
-			}), nil)
-			err := client.Send(context.Background(), Message{Subject: "s", Body: "b"})
-			if err == nil || !strings.Contains(err.Error(), "payload template") {
-				t.Errorf("template error = %v", err)
+				data, _ := io.ReadAll(req.Body)
+				bodies = append(bodies, string(data))
+				if calls == 1 {
+					return response(status, "retry me"), nil
+				}
+				return response(http.StatusOK, "accepted"), nil
+			})
+			cfg := mailConfig()
+			cfg.Retries = 1
+			client := New(cfg, doer)
+			client.retryDelay = 0
+			if err := client.Send(context.Background()); err != nil {
+				t.Fatalf("Send: %v", err)
 			}
-			if calls != 0 {
-				t.Errorf("HTTP calls = %d, want 0", calls)
+			if calls != 2 {
+				t.Errorf("calls = %d, want 2", calls)
+			}
+			if len(bodies) != 2 || bodies[0] != bodies[1] {
+				t.Errorf("retry body mismatch: %v", bodies)
 			}
 		})
-	}
-}
-
-func TestSendRetriesOn5xxThenSucceeds(t *testing.T) {
-	var calls int
-	var bodies []string
-	doer := roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		calls++
-		data, _ := io.ReadAll(req.Body)
-		bodies = append(bodies, string(data))
-		if calls == 1 {
-			return response(http.StatusInternalServerError, "server exploded"), nil
-		}
-		return response(http.StatusOK, "accepted"), nil
-	})
-	cfg := mailConfig()
-	cfg.Retries = 1
-	client := New(cfg, doer, nil)
-	client.retryDelay = 0
-	err := client.Send(context.Background(), Message{Subject: "subj", Body: "body"})
-	if err != nil {
-		t.Fatalf("Send: %v", err)
-	}
-	if calls != 2 {
-		t.Errorf("calls = %d, want 2", calls)
-	}
-	if len(bodies) != 2 || bodies[0] != bodies[1] {
-		t.Errorf("retry body mismatch: %v", bodies)
-	}
-	var parsed sentPayload
-	if err := json.Unmarshal([]byte(bodies[1]), &parsed); err != nil {
-		t.Errorf("retried body is not valid JSON: %v", err)
 	}
 }
 
@@ -254,9 +191,9 @@ func TestSendRetriesOnNetworkErrorAndExhausts(t *testing.T) {
 	})
 	cfg := mailConfig()
 	cfg.Retries = 1
-	client := New(cfg, doer, nil)
+	client := New(cfg, doer)
 	client.retryDelay = 0
-	err := client.Send(context.Background(), Message{Subject: "subj", Body: "body"})
+	err := client.Send(context.Background())
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -279,9 +216,9 @@ func TestSendDoesNotRetry4xx(t *testing.T) {
 	})
 	cfg := mailConfig()
 	cfg.Retries = 2
-	client := New(cfg, doer, nil)
+	client := New(cfg, doer)
 	client.retryDelay = 0
-	err := client.Send(context.Background(), Message{Subject: "subj", Body: "body"})
+	err := client.Send(context.Background())
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -304,9 +241,9 @@ func TestSend5xxExhaustedAndEmptyResponse(t *testing.T) {
 	})
 	cfg := mailConfig()
 	cfg.Retries = 1
-	client := New(cfg, doer, nil)
+	client := New(cfg, doer)
 	client.retryDelay = 0
-	err := client.Send(context.Background(), Message{Subject: "s", Body: "b"})
+	err := client.Send(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), "try later") {
 		t.Errorf("error = %v", err)
 	}
@@ -322,9 +259,9 @@ func TestSend5xxExhaustedAndEmptyResponse(t *testing.T) {
 		calls++
 		return nil, nil
 	})
-	client = New(cfg, emptyDoer, nil)
+	client = New(cfg, emptyDoer)
 	client.retryDelay = 0
-	if err := client.Send(context.Background(), Message{Subject: "s", Body: "b"}); err == nil {
+	if err := client.Send(context.Background()); err == nil {
 		t.Error("expected error for nil response")
 	}
 	if calls != 2 {
@@ -339,9 +276,9 @@ func TestSendTimeoutAndCanceledContext(t *testing.T) {
 	client := New(cfg, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		<-req.Context().Done()
 		return nil, req.Context().Err()
-	}), nil)
+	}))
 	start := time.Now()
-	err := client.Send(context.Background(), Message{Subject: "s", Body: "b"})
+	err := client.Send(context.Background())
 	if err == nil {
 		t.Fatal("expected timeout error")
 	}
@@ -356,10 +293,10 @@ func TestSendTimeoutAndCanceledContext(t *testing.T) {
 	client = New(mailConfig(), roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		calls++
 		return response(200, "ok"), nil
-	}), nil)
+	}))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := client.Send(ctx, Message{Subject: "s", Body: "b"}); err == nil {
+	if err := client.Send(ctx); err == nil {
 		t.Error("expected error for canceled context")
 	}
 	if calls != 0 {

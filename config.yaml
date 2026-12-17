@@ -14,19 +14,9 @@ jira:
   headers:
     X-Requested-With: XMLHttpRequest
   auth:
-    # Session cookies captured from the Jira browser session. Required for live calls.
-    # Put the full Cookie header value here (or use token / refresh_token below).
+    # Full Cookie header copied from the signed-in Jira browser session.
+    # This is the only Jira auth mechanism in the captured requests.
     cookie: ""
-    token: ""
-    refresh_token: ""
-    # Token/session lifetime in days: 30 or 90.
-    token_ttl_days: 30
-    # Optional RFC3339 time when the token was issued; used to check expiry.
-    token_issued_at: ""
-    token_store_path: state/auth-token.json
-    refresh_url: ""
-    expiry_skew: 10m
-    cookie_mode: auto   # auto | cookie | token
 
 ccb:
   dashboard_endpoint: /rest/gadget/1.0/twodimensionalfilterstats/generate
@@ -80,23 +70,20 @@ mail:
   # Fill these in with the real mail gateway endpoint/key when ready.
   endpoint: ""
   api_key: ""
-  doc_type: NOTIFY
   timeout: 15s
   retries: 2
-  to_email: ""
-  subject_prefix: "[Alert]"
-  # The gateway posts {"docType": ..., "jsonPayload": <rendered payload>}.
-  # Available template values: {{.To}}, {{.Subject}}, {{.Body}}, {{.Date}},
-  # {{.FileName}}, {{.Sequence}}, {{.MatchAccount}}.
+  # Request body shape; fill in the values for your gateway/account.
   payload:
-    toEmailAddress: "{{.To}}"
-    statementDate: "{{.Date}}"
-    fileName: "{{.FileName}}"
-    customerName: "{{.Subject}}"
-    schemeName: AUTOMATION
-    sequenceNumber: "{{.Sequence}}"
-    matchAccount: "{{.MatchAccount}}"
-    oneTimePassword: "{{.Body}}"
+    docType: ""
+    jsonPayload:
+      sequenceNumber: ""
+      matchAccount: ""
+      toEmailAddress: ""
+      statementDate: ""
+      fileName: ""
+      customerName: ""
+      schemeName: ""
+      oneTimePassword: ""
 
 uat:
   board_endpoint: /rest/greenhopper/1.0/xboard/plan/backlog/data.json

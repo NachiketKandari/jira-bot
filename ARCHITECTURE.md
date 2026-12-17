@@ -19,20 +19,20 @@
 - Small, focused packages under `internal/...`; thin `main` wrappers under `cmd/...`.
 - Offline-testable: every network, clock and filesystem side effect that matters to logic sits behind an interface that tests replace with a fake.
 - CCB monitor: poll the CCB gadget endpoint, evaluate products against an ordered product list and a target, notify by mail when close to target, adapt the polling interval and back off on errors.
-- UAT dashboard: query the MRW board once, resolve statuses from the board response, fetch UAT date fields in batched requests (never per-issue), list `InfoSec` and `UAT Sign-Off` issues from the same board response, and write one self-contained HTML file.
+- UAT dashboard: query the MRW board once, resolve statuses from the board response, fetch per-issue UAT date fields only for `In Development` issues, list `InfoSec` and `UAT Sign-Off` issues from the same board response, and write one self-contained HTML file.
 
 ### Hard constraints
 
 - **No live network calls during development or testing.** Concrete HTTP clients exist, but commands only construct them when running live, and every test uses injected fakes. Fixtures are sanitized copies of JSON bodies, never captured cookies, API keys or tokens.
 - **No secrets in the repository.** `testing-jira/` is already gitignored; never copy `config.yaml` or its secrets into fixtures, logs or test output.
-- **Auth is configurable:** Jira cookie, bearer token, refresh token, and token TTL of 30 or 90 days (`token_ttl_days`).
+- **Auth is configurable:** the captured Jira traffic authenticates with the browser `Cookie` header only (`jira.auth.cookie`). No bearer token, refresh token, or token store exists in the capture.
 - **Idiomatic Go:** small packages, explicit dependencies, `context.Context` on all I/O, immutable data passed between packages, errors wrapped with context, `log/slog` for logs.
-- **No destructive Jira actions.** Both tools are read-only against Jira (plus the configured mail gateway POST).
+- **No destructive Jira actions.** Every Jira request is a GET; the only POST is the configured mail gateway request.
 
 ### Non-goals (v1)
 
 - No browser login automation, captcha solving or scraping of dashboard HTML pages.
-- No per-issue Jira calls for the dashboard.
+- No per-issue Jira calls for InfoSec or UAT Sign-Off issues; only `In Development` issues get a per-issue GET.
 - No persistence database; only small JSON state files and the HTML output.
 - No automatic mutation of Jira issues, comments or worklogs.
 
@@ -55,16 +55,16 @@ testing-jira/
   internal/
     config/                  # YAML schema, defaults, validation, Duration type
     clock/                   # Clock + Sleeper interfaces and real implementations
-    auth/                    # auth state, TTL check, refresh, file token store
-    jira/                    # HTTP client, request builders, header injection
+    auth/                    # Cookie header injection from configured session cookie
+    jira/                    # read-only GET HTTP client, request builders, header injection
     ccb/                     # gadget JSON parser, domain model, evaluator, monitor loop, state store
     uat/                     # board + fields parsing, status/date logic, issue classification
     report/                  # HTML template and atomic file writer
-    mail/                    # payload template, gateway HTTP client, retry policy
+    mail/                    # exact captured payload, gateway HTTP client, retry policy
     atomicfile/              # temp-file + fsync + rename helper (shared by state/report)
     testutil/                # fakes: clock, sleeper, doer, sources, mailer, state store
   internal/testdata/         # sanitized fixtures derived from captured sample (no secrets)
-  state/                     # runtime: ccb-monitor.json, auth-token.json (created 0700)
+  state/                     # runtime: ccb-monitor.json (created 0700)
   out/                       # runtime: uat-dashboard.html
 ```
 
@@ -74,16 +74,16 @@ testing-jira/
 |---|---|---|
 | `internal/config` | Decode strict YAML, apply defaults, validate all settings, resolve relative paths against the config file directory. Holds no HTTP or file I/O beyond reading the YAML file. | `gopkg.in/yaml.v3`, stdlib |
 | `internal/clock` | `Clock` (`Now`) and `Sleeper` (`Sleep(ctx, d)`) abstractions; real implementation uses `time.Now` and `time.Timer`. | stdlib |
-| `internal/auth` | `State` record (token, refresh token, issued/expiry timestamps, TTL), `Provider.Apply(ctx, req)` header/cookie injection, `Store` file persistence, `Refresher`, expiry/skew checks, redaction helpers. | `clock`, `atomicfile`, stdlib |
+| `internal/auth` | `Provider.Apply(req)` injects `jira.auth.cookie` verbatim as the `Cookie` header; returns `ErrNotConfigured` when empty. Secrets never appear in errors. | `config`, stdlib |
 | `internal/jira` | Base URL joining, query building, JSON/form request construction, `Client` implementing CCB and UAT fetch methods over an injected `Doer`. Adds standard Jira headers and delegates auth header injection to `auth.Provider`. Response size cap. | `auth`, `config`, stdlib |
 | `internal/ccb` | Pure parsing of the gadget JSON into `Dashboard`/rows, ordered-product evaluation (`Evaluate`), notification fingerprinting, monitor loop state machine, polling interval selection, backoff, JSON state store. Defines consumer-side `DashboardSource`, `Notifier`, `StateStore`, `Sleeper` interfaces. | `clock`, `atomicfile`, stdlib (not `jira` or `mail`) |
 | `internal/uat` | Pure parsing of greenhopper `data.json`, status resolution via `entityData.statuses`, classification (`In Development`, `InfoSec`, `UAT Sign-Off`), batched field map parsing, effective UAT date precedence, weekend roll-forward, lookahead window, `ReportData` construction. Defines `BoardSource`, `FieldSource`. | `clock`, stdlib |
 | `internal/report` | `html/template` rendering of `uat.ReportData` into one self-contained HTML document (inline CSS, no external assets) and atomic write. | `uat` (or its own view struct), `atomicfile`, stdlib |
-| `internal/mail` | `Message` model, Go-template rendering of the configured payload, JSON validity preflight, gateway POST with `x-api-key`, bounded retries on retryable failures. Defines `Doer` and `Sender`. | `clock`, `config`, stdlib |
+| `internal/mail` | Sends the exact gateway request shape from `mail.payload` (`docType` from config + eight `jsonPayload` fields), with only `x-api-key` and `Content-Type: application/json`, bounded retries on network/429/5xx. Defines `Doer`. | `config`, stdlib |
 | `internal/atomicfile` | Write bytes to a temp file in the destination directory, sync, chmod, rename. Used for state and HTML so readers never see half-written files. | stdlib |
 | `internal/testutil` | Test doubles and fixture loaders. Never imported by production packages. | interfaces from consumer packages |
 | `cmd/ccb-monitor` | Loads config, builds concrete clients (unless `--input`), runs `ccb.Monitor.Run`, handles SIGINT/SIGTERM, maps errors to exit codes. | `config`, `auth`, `jira`, `ccb`, `mail`, `clock` |
-| `cmd/uat-dashboard` | Loads config, builds concrete clients (unless `--input-board`), runs `uat.Build`, renders via `report`, prints summary. | `config`, `auth`, `jira`, `uat`, `report`, `clock` |
+| `cmd/uat-dashboard` | Loads config, builds concrete clients, runs `uat.Build`, writes via `report`, prints summary. | `config`, `auth`, `jira`, `uat`, `report` |
 
 **Dependency rule:** service packages (`ccb`, `uat`, `report`, `mail`) never import each other's concrete implementations except `report` rendering a view type. Interfaces are declared by the consuming package and are one or two methods wide, so tests need only tiny fakes.
 
@@ -102,9 +102,9 @@ uat-dashboard:
   config.Load -> jira.Client
       -> BoardSource.FetchBoard (1 GET)
       -> uat.ParseBoard -> classify issues from entityData.statuses
-      -> FieldSource.FetchFields (0 or ceil(keys/page_size) batched POSTs, never per issue)
-      -> uat.BuildReport(data, now, config)
-      -> report.Render (html/template) -> atomicfile.Write(output_html)
+      -> FetchIssue (GET per In Development issue only; none for InfoSec/UAT Sign-Off)
+      -> uat.Build(...)
+      -> report.Write (html/template) -> atomicfile.Write(output_html)
 ```
 
 ---
@@ -117,9 +117,9 @@ uat-dashboard:
 - Defaults are applied to an initialized struct before decoding; omitted keys keep their defaults. Explicit zero values are validated (for example `threshold: 0` is valid, `threshold: -1` is not).
 - Durations are strings parsed by a custom `config.Duration` type with `time.ParseDuration` (for example `"5m"`, `"30s"`). Plain integers are rejected for duration fields.
 - Relative paths (`state/...`, `out/...`) are resolved relative to the directory containing `config.yaml`; absolute paths are kept. This makes cron/launchd runs independent of the working directory.
-- Secrets stay in `config.yaml` only (cookie, token, refresh token, mail API key). The example file uses obvious placeholders and `https://*.invalid` for endpoints.
+- Secrets stay in `config.yaml` only (`jira.auth.cookie`, `mail.api_key`). The example file uses obvious placeholders and `https://*.invalid` for endpoints.
 - Unknown Jira/API status names in later stages are errors with actionable messages, not silent skips.
-- `config.Validate` checks: non-empty `jira.base_url` is a valid absolute http(s) URL with no trailing slash requirement; `token_ttl_days` is exactly 30 or 90; at least one of cookie/token/refresh-token configured for live mode; `ccb.ordered_products` non-empty without duplicates and contains `ccb.target_product`; `ccb.threshold >= 0`; all durations positive (except `renotify_after` may be `0s`); poll interval >= 1s to avoid hammering; `uat` rapidViewId > 0, issueLimit > 0, page_size between 1 and 100, output path has a parent or is creatable; mail endpoint is valid when live sending is enabled.
+- `config.Validate` checks: non-empty `jira.base_url` is a valid absolute http(s) URL; `ccb.ordered_products` non-empty without duplicates and contains `ccb.target_product`; `ccb.order` rules valid; all durations positive (except `renotify_after` may be `0s`); poll interval >= 1s to avoid hammering; `uat.rapid_view_id` > 0, `issue_limit` > 0, `fetch_concurrency` 1..32, output path set; mail timeout positive and retries >= 0.
 
 ### 3.2 Schema, defaults and meaning
 
@@ -138,14 +138,7 @@ uat-dashboard:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `cookie` | string | `""` | Full browser Cookie header value (`JSESSIONID=...; Altejira=...; atlassian.xsrf.token=...`). Sent verbatim as `Cookie`. |
-| `token` | string | `""` | Optional bearer token seeded from config. Sent as `Authorization: Bearer <token>` when present and valid. |
-| `refresh_token` | string | `""` | Optional refresh token used by the configured refresh endpoint. |
-| `token_ttl_days` | int | `30` | Lifetime of token/session material. Allowed values: `30` or `90`. |
-| `token_store_path` | string | `"state/auth-token.json"` | Where the auth state (token metadata, expiry, refresh token) is persisted, mode 0600. |
-| `refresh_url` | string | `""` | Absolute or Jira-relative endpoint for refreshing a token; empty means no automatic refresh. |
-| `expiry_skew` | duration | `"10m"` | Refresh/warn when fewer than this many minutes remain before expiry. |
-| `cookie_mode` | string | `"auto"` | `auto`, `cookie`, or `token`. `auto` uses cookie if configured, else token. |
+| `cookie` | string | `""` | Full browser Cookie header value (`JSESSIONID=...; Altejira=...; atlassian.xsrf.token=...`). Sent verbatim as `Cookie`. This is the only auth field: the captured requests contain no `Authorization`/bearer token and no refresh flow. |
 
 #### `ccb`
 
@@ -175,35 +168,24 @@ uat-dashboard:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `mail.endpoint` | string URL | `""` (placeholder `"https://mail-gateway.example.invalid/send"` in example) | Gateway POST endpoint. Required only when a command actually sends mail; `--dry-run` works without it. |
-| `mail.api_key` | string | `""` (placeholder in example) | Value sent in the `x-api-key` header. Never logged. |
+| `mail.endpoint` | string URL | `""` | Gateway POST endpoint from config. |
+| `mail.api_key` | string | `""` | Value sent in the `x-api-key` header. Never logged. |
 | `mail.timeout` | duration | `"15s"` | Mail POST timeout. |
-| `mail.max_retries` | int | `2` | Retries after the first attempt for network errors, 429 and 5xx. 4xx (except 429) is never retried. |
-| `mail.retry_backoff` | duration | `"2s"` | Base exponential backoff between mail retries. |
-| `mail.doc_type` | string | `"NOTIFY"` | Default `docType` exposed to the payload template as `.DocType`. |
-| `mail.to` | []string | `[]` | Recipient address(es); joined with `,` into `.To`. |
-| `mail.from` | string | `""` | Sender identity exposed as `.From` and in `customerName`. |
-| `mail.customer_name` | string | `"Jira Automation"` | Value used for gateway fields such as `customerName`. |
-| `mail.scheme_name` | string | `"CCB"` | Value used for gateway fields such as `schemeName`. |
-| `mail.match_account` | string | `""` | Gateway `matchAccount` placeholder value. |
-| `mail.subject_prefix` | string | `"[Jira Automation]"` | Prepended to notification subjects. |
-| `mail.payload_template` | YAML object/string template | See example below | Go `text/template` rendered values producing the JSON body. Structure mirrors the captured gateway call (`docType` + `jsonPayload`), with placeholders for recipients, subject, body and date. |
-
-Default payload template shape (values are template strings; output must be valid JSON and is preflighted before POST):
+| `mail.retries` | int | `2` | Retries after the first attempt for network errors, 429 and 5xx. 4xx (except 429) is never retried. |
+| `mail.payload` | YAML object | empty strings | `docType` and `jsonPayload` with exactly 8 string fields: `sequenceNumber`, `matchAccount`, `toEmailAddress`, `statementDate`, `fileName`, `customerName`, `schemeName`, `oneTimePassword`. Values are filled in by the operator in `config.yaml`; sent verbatim with no extra fields or template transformations. |
 
 ```yaml
-payload_template:
-  docType: "{{ .DocType }}"
+payload:
+  docType: ""
   jsonPayload:
-    sequenceNumber: "{{ .SequenceNumber }}"
-    matchAccount: "{{ .MatchAccount }}"
-    toEmailAddress: "{{ .To }}"
-    statementDate: "{{ .Date }}"
-    fileName: "{{ .FileName }}"
-    customerName: "{{ .CustomerName }}"
-    schemeName: "{{ .SchemeName }}"
-    subject: "{{ .Subject }}"
-    body: "{{ .Body }}"
+    sequenceNumber: ""
+    matchAccount: ""
+    toEmailAddress: ""
+    statementDate: ""
+    fileName: ""
+    customerName: ""
+    schemeName: ""
+    oneTimePassword: ""
 ```
 
 #### `uat`
@@ -248,13 +230,6 @@ jira:
   headers: {}
   auth:
     cookie: "JSESSIONID=REPLACE_ME; Altejira=REPLACE_ME; atlassian.xsrf.token=REPLACE_ME"
-    token: ""
-    refresh_token: ""
-    token_ttl_days: 30            # allowed: 30 or 90
-    token_store_path: "state/auth-token.json"
-    refresh_url: ""
-    expiry_skew: "10m"
-    cookie_mode: "auto"           # auto | cookie | token
 
 ccb:
   dashboard_endpoint: "/rest/gadget/1.0/twodimensionalfilterstats/generate"
@@ -294,28 +269,18 @@ mail:
   endpoint: "https://mail-gateway.example.invalid/send"
   api_key: "REPLACE_ME"
   timeout: "15s"
-  max_retries: 2
-  retry_backoff: "2s"
-  doc_type: "NOTIFY"
-  to:
-    - "ops-team@example.invalid"
-  from: "jira-automation@example.invalid"
-  customer_name: "Jira Automation"
-  scheme_name: "CCB"
-  match_account: ""
-  subject_prefix: "[Jira Automation]"
-  payload_template:
-    docType: "{{ .DocType }}"
+  retries: 2
+  payload:
+    docType: ""
     jsonPayload:
-      sequenceNumber: "{{ .SequenceNumber }}"
-      matchAccount: "{{ .MatchAccount }}"
-      toEmailAddress: "{{ .To }}"
-      statementDate: "{{ .Date }}"
-      fileName: "{{ .FileName }}"
-      customerName: "{{ .CustomerName }}"
-      schemeName: "{{ .SchemeName }}"
-      subject: "{{ .Subject }}"
-      body: "{{ .Body }}"
+      sequenceNumber: ""
+      matchAccount: ""
+      toEmailAddress: ""
+      statementDate: ""
+      fileName: ""
+      customerName: ""
+      schemeName: ""
+      oneTimePassword: ""
 
 uat:
   board_endpoint: "/rest/greenhopper/1.0/xboard/plan/backlog/data.json"
@@ -379,23 +344,10 @@ Production passes `http.Client{Timeout: cfg.Timeout}` (which implements `Do`); t
 
 ```go
 // internal/auth
-type Provider interface {
-    // Apply injects Cookie/Authorization headers and returns an error if the
-    // configured auth material is expired and cannot be refreshed.
-    Apply(ctx context.Context, req *http.Request) error
-    // Status reports expiry metadata for logging (never secret values).
-    Status(ctx context.Context) (Status, error)
-}
-
-type Store interface {
-    Load(ctx context.Context) (State, error)   // returns ErrNotFound when absent
-    Save(ctx context.Context, s State) error   // atomic, 0600
-}
-
-type Refresher interface {
-    // Refresh exchanges a refresh token for new auth material.
-    Refresh(ctx context.Context, refreshToken string) (State, error)
-}
+type Provider struct { /* cookie string */ }
+func New(cfg config.Auth) (*Provider, error)
+func (p *Provider) Apply(req *http.Request) error // sets Cookie verbatim or returns ErrNotConfigured
+func (p *Provider) HasCredentials() bool
 ```
 
 ### 4.4 CCB
@@ -429,7 +381,7 @@ func (m *Monitor) Run(ctx context.Context) error
 func (m *Monitor) Tick(ctx context.Context) error // one fetch/evaluate/notify/state cycle
 ```
 
-`cmd/ccb-monitor` adapts `mail.Client` to `ccb.Notifier` (or a small adapter type in `cmd`): it formats the `Notification` into a `mail.Message`. Tests use `testutil.FakeNotifier` to assert whether/why mail would be sent, and `testutil.FakeDashboardSource` with fixture bytes or errors.
+`cmd/ccb-monitor` adapts `mail.Client` to `ccb.Notifier`: the monitor still formats a subject/body for logs and dedupe, while `mail.Client.Send` posts the exact configured captured payload. Tests use fakes to assert whether/why mail would be sent.
 
 ### 4.5 UAT
 
@@ -464,67 +416,34 @@ type Writer interface {
 }
 
 // internal/mail
-type Sender interface {
-    Send(ctx context.Context, msg Message) error
+type Doer interface {
+    Do(req *http.Request) (*http.Response, error)
 }
-type Renderer interface {
-    RenderPayload(msg Message) ([]byte, error)
-}
+func New(cfg config.Mail, doer Doer) *Client
+func (c *Client) Send(ctx context.Context) error
 ```
 
-`report.HTMLRenderer` uses `html/template` with a compile-once template. `mail.Client` takes a `Doer`, `Renderer`, `clock.Sleeper` (for retry backoff) and config (endpoint, API key, retries). Tests inject `RecordingDoer` and assert headers, JSON validity, retry counts and error mapping.
+`report` uses `html/template` with a compile-once template. `mail.Client` takes a `Doer` and config (endpoint, API key, timeout, retries, exact payload). Tests inject a fake `Doer` and assert the exact captured JSON body, only the two captured headers, retry counts and error mapping.
 
 ---
 
-## 5. Auth: header/cookie injection and TTL
+## 5. Auth: cookie injection
 
 ### 5.1 Request decoration
 
-`jira.Client.newRequest(ctx, method, path, query, body)` always creates the request from `jira.base_url` using `url.JoinPath`/`url.Values` (no string concatenation) and then calls, in order:
+`jira.Client` resolves paths against `jira.base_url` using `net/url`, then adds:
 
-1. **Standard headers** — `Accept: application/json`, `User-Agent: <jira.user_agent>`, `X-Requested-With: XMLHttpRequest` (matches captured browser calls), `Origin: <base_url>`, `Referer: <base_url>/`.
-2. **CSRF/Ui headers** — `X-Atlassian-Token: no-check` on non-GET requests and any `jira.headers` from config. The CCB gadget and board calls are GET; `issueNav`/search field calls are POST and include this header.
-3. **Auth injection (`auth.Provider.Apply`)**:
-   - In cookie mode: set `Cookie` to the configured cookie string verbatim (`req.Header.Set("Cookie", cookie)`). Cookies are treated as opaque; the monitor never parses or reorders them, so `atlassian.xsrf.token`, `JSESSIONID` and `Altejira` are preserved exactly.
-   - In token mode: set `Authorization: Bearer <access_token>`. If both cookie and token are configured, both headers are attached; cookie mode is the documented default for this Jira 7-style instance.
-   - If the effective credential is expired (see 5.2), `Apply` refreshes first; if refresh is unavailable or fails, it returns `auth.ErrExpired` with a non-secret remediation message (for example "update jira.auth.cookie in config.yaml"), and the command exits non-zero rather than retrying forever.
-4. `Content-Type: application/json` (or `application/x-www-form-urlencoded` for the issueTable fallback) when a body is present.
+1. Standard headers — `User-Agent: <jira.user_agent>`, `Accept` per endpoint type, `X-Requested-With: XMLHttpRequest` (from `jira.headers` config), `x-ausername: <jira.user_id>` when set, and endpoint-specific headers (`X-Atlassian-Token: no-check` and `X-Sitemesh-Off: true` for per-issue; `X-Atlassian-Greenhopper-Gadget: false` for board).
+2. Auth injection (`auth.Provider.Apply`) — sets `Cookie` to `jira.auth.cookie` verbatim. Cookies are treated as opaque; the monitor never parses, reorders, or logs the value, so `JSESSIONID`, `seraph.rememberme.cookie`, `atlassian.xsrf.token` and `Altejira` are preserved exactly.
+3. Every Jira request is an HTTP GET. There is no bearer token, refresh endpoint, token store, TTL checker, or Authorization header.
 
-Mail requests use a separate client: headers `x-api-key: <mail.api_key>` and `Content-Type: application/json`. The Jira Cookie/Authorization headers are never sent to the mail gateway, and `mail.api_key` is never sent to Jira. A `redactHeader` helper masks `Cookie`, `Authorization` and `x-api-key` values in any error/log output.
+Mail requests use a separate client: only headers `x-api-key: <mail.api_key>` and `Content-Type: application/json`. The Jira Cookie is never sent to the mail gateway, and `mail.api_key` is never sent to Jira. Error messages never include header values or API keys.
 
-### 5.2 Auth state and TTL storage
+### 5.2 Auth errors and observability
 
-`State` is persisted as JSON at `jira.auth.token_store_path` (default `state/auth-token.json`, directory 0700, file 0600, written with `atomicfile`):
-
-```json
-{
-  "version": 1,
-  "access_token": "opaque-token-or-empty",
-  "refresh_token": "opaque-refresh-token-or-empty",
-  "issued_at": "2026-12-16T10:00:00+05:30",
-  "expires_at": "2027-01-15T10:00:00+05:30",
-  "ttl_days": 30,
-  "last_refresh_at": "",
-  "credential_fingerprint": "sha256:...",
-  "last_warning_at": ""
-}
-```
-
-- `expires_at = issued_at + token_ttl_days * 24h` (30 or 90 days, validated from config). `ttl_days` is stored with the state so a config change is detectable.
-- **Cookie-only mode:** the cookie itself is not copied into the state file (avoid duplicating secrets). The store keeps `credential_fingerprint = sha256(cookie)` and `issued_at` when that cookie value was first seen. If the fingerprint changes (operator pasted a fresh cookie), `issued_at` resets to now. This provides TTL warnings even though browser cookies cannot be programmatically refreshed.
-- **Token mode:** `Apply` loads state; if no state exists it bootstraps from config token/refresh token with `issued_at = now`. Before each request it checks `now.Add(expiry_skew) >= expires_at`:
-  - not expired: inject current token;
-  - expired and refresh token + `refresh_url` present: call `Refresher.Refresh` at most once per request, save rotated state atomically, inject the new token;
-  - expired and no refresher: return `ErrExpired`.
-  - If state `ttl_days` differs from configured `token_ttl_days`, recompute/rebase `expires_at` from `issued_at` and save.
-- **Warnings:** when remaining lifetime is below 20% of TTL or `expiry_skew` threshold, `Status()` reports it once per day (`last_warning_at`) and commands log a warning telling the operator to refresh the cookie/token. No secret is ever logged.
-- **Concurrency:** the token store serializes Save with a package-level mutex per path; state files are replaced atomically so a crash never leaves truncated JSON.
-- `refresh_url` is resolved against `jira.base_url` if relative. The default refresher posts `{"refresh_token": "..."}` and accepts either `{"token":"...","refresh_token":"...","expires_in":...}` or a flat cookie/expiry response; response parsing is isolated in `auth.HTTPRefresher` and tested with fake Doers. If the site's refresh semantics differ, only this type changes.
-
-### 5.3 Auth errors and observability
-
-- 401/403 from Jira is mapped to `jira.ErrUnauthorized`; the monitor stops with a clear message and exit code 1 (operator action required). Non-auth transient errors (timeouts, 5xx) follow normal error backoff.
-- Logs include method, path, status, duration and remaining token TTL days — never header values or response bodies containing sensitive data.
+- 401/403 from Jira is mapped to `jira.ErrUnauthorized`; the error tells the operator to update `jira.auth.cookie` in `config.yaml`. Non-auth transient errors (timeouts, 5xx) follow normal error backoff.
+- Missing cookie fails before any network call with `auth.ErrNotConfigured`.
+- Logs include method, path, status and duration — never cookie values, API keys, or response bodies containing sensitive data.
 
 ---
 
@@ -609,7 +528,7 @@ type Dashboard struct {
 - Send mail when `Alerting` is true **and** one of: no prior notified fingerprint; fingerprint changed; `renotify_after > 0` and `now - last_notified_at >= renotify_after`. On success of `Notifier.Notify`, set `last_notified_at=now`, `last_notified_fingerprint=fingerprint` and save state. If notification fails, do not update those fields so the next tick retries; state still records `last_poll_at` and error backoff.
 - When `Alerting` becomes false, clear `last_alert` but keep `last_notified_fingerprint/at` so a flapping count within the same fingerprint does not instantly spam; a new alert after resolution sends normally (transition alert).
 - Notification content:
-  - Subject: `<mail.subject_prefix> <trigger.Product> is <distance> step(s) from <target>` (distance 0 reads "at target"); or `[no alert]` is never mailed.
+  - Subject: `<ccb.subject_prefix> <trigger.Product> is <distance> step(s) from <target>` (distance 0 reads "at target"); or `[no alert]` is never mailed.
   - Body: plain-text + simple HTML table of trigger row counts, all active rows with list positions and totals, target/threshold, generated timestamp from injected clock, and filter title. No secrets or config values beyond product/status names.
   - `SequenceNumber` = `fmt.Sprintf("%d", now.UnixMilli())`, `Date` = `now.In(loc).Format("2006-01-02")`, `FileName` = sanitized `ccb-monitor-<yyyy-mm-dd>-<seq>`; server-side template values only, no user input, and no shell use.
 - `--dry-run` runs fetch/parse/evaluate and logs the notification/decision, but never calls Notifier and never mutates state.
@@ -756,15 +675,12 @@ Content-Type: application/json
 {"docType":"<configured>","jsonPayload":{"sequenceNumber":"<configured>","matchAccount":"<configured>","toEmailAddress":"<configured>","statementDate":"<configured>","fileName":"<configured>","customerName":"<configured>","schemeName":"<configured>","oneTimePassword":"<configured>"}}
 ```
 
-`mail.Client.Send(ctx, Message)`:
+`mail.Client.Send(ctx)`:
 
-1. Converts the `Message` (`Subject`, `Body`, `BodyHTML`, `Date`, `Sequence`, `Kind`, `Fingerprint`) into template data: `.DocType` (from `mail.doc_type`), `.To` (joined `mail.to`), `.From`, `.Date` (YYYY-MM-DD in configured timezone), `.Subject` (prefixed with `subject_prefix`), `.Body`, `.BodyHTML`, `.SequenceNumber`, `.FileName`, `.CustomerName` (`mail.customer_name`), `.SchemeName` (`mail.scheme_name`), `.MatchAccount` (`mail.match_account`).
-2. Renders the YAML-configured `payload_template` recursively (strings rendered with `text/template`; numbers/bools passed through; maps/slices preserved), marshals to JSON, and unmarshals into `any` to verify valid JSON before any network call. Missing keys render as `<no value>` only if templates are malformed; validation rejects templates referencing unknown fields? (Not strictly; use `Option("missingkey=error")` and test.)
-3. Sends `POST` with `x-api-key`, `Content-Type: application/json`, `Accept: application/json`, body limited read (e.g. 64 KiB) for error text.
-4. Treats 2xx as success. Retries (`mail.max_retries`, exponential backoff from `mail.retry_backoff` via injected `Sleeper`, respecting ctx) on transport errors, 429 and 5xx. Does not retry other 4xx. Returns typed `*mail.Error{Status, Attempts, Retryable}` with response body truncated and secrets never included.
-5. No automatic CC/BCC beyond template; recipients come only from config, never from Jira content (prevents header injection). Subject/body newlines are allowed only in body; subject strips CR/LF.
-
-`Notification` → `mail.Message` adapter (in `cmd/ccb-monitor`) sets `Kind: "ccb-monitor"`, subject/body per §6.4. Tests cover template rendering with missing keys, invalid JSON, header injection, retry/ non-retry statuses, timeout/context cancellation and API-key redaction.
+1. Marshals `mail.payload` from config into a fixed struct preserving the captured key order (`docType`, then `jsonPayload` with `sequenceNumber`, `matchAccount`, `toEmailAddress`, `statementDate`, `fileName`, `customerName`, `schemeName`, `oneTimePassword`). No other fields are added and no values are transformed.
+2. Sends `POST` with only `x-api-key` and `Content-Type: application/json` headers; response body is read with a 512-byte limit for error text.
+3. Treats 2xx as success. Retries (network errors, 429, 5xx, up to `mail.retries`) with the same exact request body. Does not retry other 4xx. Error text never includes the API key.
+4. The Jira `Cookie`/`x-ausername` headers are never present on mail requests.
 
 ---
 
@@ -793,7 +709,7 @@ Behaviour:
 - Live mode (default): builds `jira.Client` + `mail.Client`, loads/checks auth state, then runs until signal. On each tick logs: active products, trigger/distance if any, next interval chosen, whether mail was sent or suppressed (fingerprint/renotify).
 - `--dry-run`: prints a concise decision block (`alerting=true trigger=Gamma distance=1 pending=3`, subject/body preview) to stdout; no mail request, no state file write. Auth/HTTP still required unless `--input` is given.
 - `--input file.json`: parses fixture/offline JSON; if combined with `--dry-run` prints decision and exits 0; without `--dry-run` skips HTTP fetch but would still evaluate and, if not dry-run, send mail (documented; practically used with `--dry-run`).
-- Files produced in live mode: `state/ccb-monitor.json` (created/updated after each tick), and `state/auth-token.json` when token auth state exists. `out/` is not touched by the monitor.
+- Files produced in live mode: `state/ccb-monitor.json` (created/updated after each tick). `out/` is not touched by the monitor.
 
 ### 9.2 `uat-dashboard`
 
@@ -812,7 +728,7 @@ Flags:
 Behaviour (one-shot, no loop):
 - Live mode: one board GET, 0 or ceil(N/page_size) batched field requests, builds report, atomically writes `uat.output_html` (or `--out`), prints one summary line per section and the output path to stdout. Exit 0 even when there are zero issues (the dashboard shows empty states); exit 1 on config/HTTP/parse/write errors with a message and no partial output file.
 - Offline mode: `--input-board` uses fixture bytes; `--input-fields` uses fixture field values; never constructs an HTTP client. Without `--input-fields`, date fields render as unavailable with a warning (unless board `extraFields` contain them).
-- Files produced: `uat.output_html` (default `out/uat-dashboard.html`), and `state/auth-token.json` only if token auth state exists. It does not write monitor state, and it does not send mail.
+- Files produced: `uat.output_path` (default `out/uat-dashboard.html`). It does not write monitor state, and it does not send mail.
 - Optional `--open` is intentionally omitted in v1 (avoid launching external programs); users can open the HTML file directly.
 
 ### 9.3 Expected runtime files
@@ -822,7 +738,6 @@ testing-jira/
   config.yaml                 # operator config with real secrets (gitignored)
   state/
     ccb-monitor.json          # monitor dedupe/backoff state (0600 dir)
-    auth-token.json           # token metadata/TTL (0600 file)
   out/
     uat-dashboard.html        # latest generated dashboard
 ```
@@ -837,16 +752,16 @@ Both commands create only directories/files they need, with `state/` 0700 and fi
 
 | Package | Test focus | Representative cases |
 |---|---|---|
-| `internal/config` | Loading, defaults, strictness, validation | minimal YAML receives all defaults; unknown key rejected (`KnownFields`); malformed duration rejected; `token_ttl_days` accepts 30 and 90, rejects 29/31/0; target not in ordered products rejected; duplicate ordered products rejected; `near_poll_interval > poll_interval` rejected; relative paths resolved against config dir; missing file error; real sample `config.yaml.example` parses (with placeholders) — fixture check only. |
+| `internal/config` | Loading, defaults, strictness, validation | minimal YAML receives all defaults; unknown key rejected (`KnownFields`); removed token fields rejected; malformed duration rejected; target not in ordered products rejected; duplicate ordered products rejected; relative paths resolved against config dir; missing file error; shipped `config.yaml` parses and keeps exact captured mail payload defaults. |
 | `internal/clock` | Real clock/sleeper basics | `Real.Now` near system time; `FakeSleeper.Sleep` returns `ctx.Err()` immediately on cancelled context and records durations; `FakeClock.Advance`. |
-| `internal/auth` | Header/cookie injection, TTL, refresh, store | cookie sent verbatim including `JSESSIONID`/`atlassian.xsrf.token`; bearer token header; both absent → clear error; token within expiry injected; token inside `expiry_skew` triggers exactly one refresh and saves rotated state; expired without refresher → `ErrExpired`; refresh failure propagates; cookie fingerprint change resets TTL clock; warnings at <20% TTL once per day; state file mode 0600 and atomic replace; redaction helper masks Cookie/Authorization/x-api-key; malformed state file re-bootstraps or errors cleanly. |
-| `internal/jira` | Request building, header injection, errors, body cap | CCB dashboard URL/query params exact match from config (cache buster disabled for determinism); board URL exact query; batched field POST body includes only provided keys and fields; `X-Atlassian-Token: no-check` on POST; Accept/User-Agent/Origin/Referer headers; auth provider called; 401→`ErrUnauthorized` (fatal), 500→transient error; response over `max_response_bytes` rejected; non-2xx wrapped with method+path; context cancellation propagates; no secret in error string. |
+| `internal/auth` | Cookie injection | cookie sent verbatim including `JSESSIONID`/`atlassian.xsrf.token`; no Authorization header added; empty cookie → `ErrNotConfigured` before any request; nil request rejected. |
+| `internal/jira` | GET request building, header injection, errors, body cap | CCB dashboard URL/query params exact match from config (cache buster disabled for determinism); board URL exact query; per-issue URL/query/headers exact; all requests use GET only; Accept/User-Agent/x-ausername headers; cookie auth provider called; 401/403→`ErrUnauthorized`, 500→transient error; response over `max_response_bytes` rejected; non-2xx wrapped with method+path; context cancellation propagates; no secret in error string. |
 | `internal/ccb` (parse) | Gadget JSON parsing | Sanitized Alpha fixture: product name `Alpha`, counts Approved=2, Submitted=4, total=6; whitespace trimming and HTML entity/`&nbsp;`; tag stripping from anchors; totals cell detected by `classes:["totals"]`; missing totals sums statuses + warning; non-numeric cell → 0 + warning; empty rows → empty dashboard; malformed JSON → wrapped error; duplicate product last-wins warning; unlisted product kept with `Listed=false`; status name parsed from URL-encoded JQL; row count at `number_to_show` sets truncation warning. |
 | `internal/ccb` (logic) | Ordered-product evaluation, dedupe, intervals, backoff | target active with distance 0 triggers; product at distance exactly threshold triggers; threshold+1 does not; zero-pending rows ignored; `counted_statuses` restricts pending counts; tie-break picks lowest list index; fingerprint stable regardless of map order; transition no-alert→alert sends; same fingerprint suppressed; different fingerprint sends; `renotify_after` boundary with fake clock (just before vs equal); `0s` disables periodic resend; alert resolution allows next alert to send; `PollPolicy.Next` picks `near_poll_interval` when alerting and `poll_interval` otherwise; error backoff doubles and caps; success resets error counter; `Tick` with `FakeNotifier` and `FakeDashboardSource` (including send failure keeps last_notified unchanged); `--once` error propagation; state JSON round-trip; `--dry-run` sends nothing and does not call `Save`. |
 | `internal/ccb` (loop) | Run loop shutdown/cadence with fakes | `FakeSleeper` + scripted source sequence (error, far, near alert, cancel) produces expected wait durations and ordered calls; context cancellation returns nil promptly; fatal auth error stops loop; no goroutine leak (run under `-race`, check `goleak`-free by design). |
 | `internal/uat` | Board parse, classification, field batch, dates | Board fixture statuses map resolves 10202/10209/10212 by name; In Development list only those; InfoSec and UAT Sign-Off lists populated from same board response; empty/missing issues handling; unknown status id labeled with warning; batched fields parsed for keys; `FetchFields` chunking: 0 keys → 0 calls, 100 keys → 1 call, 101 keys → 2 calls, never per-issue; board `extraFields` reuse skips keys; field fetch error yields warning + no per-issue fallback; date parsing formats, null/empty, malformed warning; precedence amended > planned, actual marks Completed; weekend roll-forward Sat→Mon, Sun→Mon, disabled when 0, cap exceeded keeps original + warning; lookahead window boundary (`daysLeft == 0`, `== lookahead_days`, one beyond) and Friday→Monday extension; overdue/due-today classification; ordering by effective date then key; no-date last. |
 | `internal/report` | HTML rendering and atomic write | Golden-file comparison with fixed timestamp; all sections present; empty state rows; summary counts; Jira links use base URL + key; HTML escaping of `<script>` in summary/key; warning banner; weekend marker text and accessible overdue label; output contains no external URLs except Jira links (no CDN); atomic write replaces existing file, creates parent dirs, leaves original intact on simulated write error; temp files cleaned up. |
-| `internal/mail` | Payload template, headers, retries | Default template renders valid JSON with all placeholders; missing template key with `missingkey=error`; gateway receives `POST`, `x-api-key`, `Content-Type: application/json`; Jira Cookie/Authorization never present; 200 success; 429/500 retried `max_retries` then typed error; 400 not retried; network error retried then fails; context cancelled during retry backoff; response body truncated in error; API key absent from returned error/log output; subject newline stripped. |
+| `internal/mail` | Exact configured payload, headers, retries | Marshaled body matches configured values in exact struct/field order (docType + exactly 8 `jsonPayload` fields); gateway receives `POST`, only `x-api-key` and `Content-Type: application/json`; Jira Cookie/Authorization never present; 2xx success; 429/5xx retried then error; 400 not retried; network error retried then fails; context cancelled during retry abort; response body truncated in error; API key absent from errors. |
 | `internal/atomicfile` | File semantics | Write new file, overwrite existing, preserve permissions (0600/0644), error when destination is a directory, cleanup on failure. |
 | `cmd/*` (`run()` functions) | Flag parsing and wiring without network | `run(args, stdout, stderr)` tested with `--config` missing → exit 1 + message; `--input` offline fixture with `--dry-run` → exit 0 and printed decision; `uat-dashboard --input-board --input-fields --out tempdir/...` → writes expected HTML, summary on stdout, exit 0; `--version`; invalid flag → exit 2; live mode mentioned only via constructor injection seams (no test invokes real endpoints). |
 | Offline guard | No accidental network in tests | `testutil.GuardTransport` installed as `http.DefaultTransport` in test `TestMain` (or a build-time check over test files) that fails any request whose host is not empty/loopback; all tests use injected `Doer`. CI runs with network unavailable. |
@@ -869,8 +784,8 @@ Both commands create only directories/files they need, with `state/` 0700 and fi
 | "Close to target product" could mean positional distance or count similarity. | Implemented as positional distance in `ordered_products` (§6.3), with `target_product` and `threshold` configurable. Confirm with user before changing; isolated in `ccb.Policy`/`Evaluate` and covered by boundary tests. |
 | Gadget markup/HTML may change (column count, classes, whitespace). | Parser is tolerant of tag/whitespace/entity changes, uses totals class plus fallback sum, exposes warnings in state/logs; fixtures cover captured shape and malformed variants. |
 | Jira greenhopper `data.json` may not include UAT custom fields. | Use batched `/rest/api/2/search` for keys (1 request per 100 keys), with `extraFields` reuse; never fall back to per-issue calls. If that endpoint is unavailable in the target Jira, swap `jira.Client.FetchFields` implementation (interface unchanged). |
-| Cookie session expiry/refresh is not programmatic for this Jira login. | TTL stored/checked with 30/90-day setting, warnings before expiry, token/refresh path implemented behind `Refresher`; cookie mode requires operator update of `config.yaml` and surfaces actionable `ErrUnauthorized`/`ErrExpired`. |
-| Mail gateway payload differs by installation (`oneTimePassword` in capture is odd). | Payload is fully templated from `config.yaml`; JSON preflight before POST; integration only needs template edits, no code change. |
+| Cookie session expires and cannot be refreshed programmatically. | Cookie-only auth matches the capture; no token/refresh code; 401/403 returns actionable `ErrUnauthorized` telling the operator to update `jira.auth.cookie` in `config.yaml`. |
+| Mail gateway expects a fixed payload shape. | Typed config structs define the exact shape; the operator fills the values in `config.yaml` and the client sends them verbatim. |
 | Polling too aggressively or duplicate mail storms. | Defaults: 5m far / 30s near / 30s–10m backoff / 4h renotify; fingerprint dedupe persisted across restarts; error backoff caps retries. |
 | Secrets leakage in logs/errors/HTML. | Config-level redaction, header redaction helpers, no Jira-sourced strings unescaped in HTML, fixtures sanitized, testing-jira gitignored. |
 | Board status names vs ids drift. | Match configured names (`In Development`, `InfoSec`, `UAT Sign-Off`), document ids from capture, log unknown statuses with ids; mapping is config-only. |
@@ -888,17 +803,17 @@ Both commands create only directories/files they need, with `state/` 0700 and fi
 4. Documented `config.yaml.example` matching §3.3 (no real secrets).
 
 ### Phase 2 — Auth and Jira client
-5. `internal/auth`: State, Provider, Store, Refresher, TTL checks, redaction + tests.
-6. `internal/jira`: request builder, header injection, FetchDashboard/FetchBoard/FetchFields (batched), error mapping, body cap + RecordingDoer tests.
+5. `internal/auth`: cookie-only Provider + tests.
+6. `internal/jira`: GET request builder, cookie/header injection, FetchCCBDashboard/FetchBoard/FetchIssue, error mapping, body cap + fake Doer tests.
 
 ### Phase 3 — CCB monitor
 7. `internal/ccb`: parser + fixtures, policy/evaluator, fingerprint, state store + tests.
-8. `internal/mail`: template rendering, preflight, retry client + tests.
+8. `internal/mail`: exact captured payload, retry client + tests.
 9. `internal/ccb`: Monitor loop/backoff using fake clock/sleeper/notifier + tests.
 10. `cmd/ccb-monitor`: flags, wiring, signals, exit codes + offline CLI tests.
 
 ### Phase 4 — UAT dashboard
-11. `internal/uat`: board parser/classifier, batched date fields, date/weekend/lookahead logic + tests.
+11. `internal/uat`: board parser/classifier, per-issue date extraction for In Development, date/weekend/lookahead logic + tests.
 12. `internal/report`: HTML template, escaping, atomic output + golden tests.
 13. `cmd/uat-dashboard`: flags, offline inputs, summary output + CLI tests.
 
@@ -909,9 +824,10 @@ Both commands create only directories/files they need, with `state/` 0700 and fi
 
 - [ ] `testing-jira/go.mod` declares module `jira-automation`; `gopkg.in/yaml.v3` only non-stdlib direct dependency.
 - [ ] Packages exist under `testing-jira/internal/...` with the responsibilities in §2; binaries under `testing-jira/cmd/...`.
-- [ ] `config.yaml` schema covers every listed setting with documented defaults; config is read only from YAML; validation rejects `token_ttl_days` outside {30, 90}.
-- [ ] HTTP/Jira fetch/mail/clock/state interfaces exist and tests use fakes; no live API calls occur during development or `go test ./...`.
-- [ ] CCB monitor parses the captured gadget shape, evaluates ordered products against target/threshold, sends deduped mail via configured gateway payload, and dynamically selects near/normal/backoff intervals using the clock abstraction.
-- [ ] UAT dashboard fetches the MRW board, lists In Development issues with per-issue UAT dates via batched field calls (no per-issue calls), lists InfoSec and UAT Sign-Off from the same board response, applies weekend/lookahead rules, and writes one self-contained HTML file atomically.
+- [ ] `config.yaml` schema covers every listed setting with documented defaults; config is read only from YAML.
+- [ ] HTTP/Jira/mail/clock/state interfaces exist and tests use fakes; no live API calls occur during development or `go test ./...`.
+- [ ] Jira requests are GET-only (CCB dashboard, board, per-issue for In Development only); the only POST is the exact captured mail payload.
+- [ ] CCB monitor parses the captured gadget shape, evaluates ordered products against target/threshold, sends deduped mail, and dynamically selects intervals/backoff using the clock abstraction.
+- [ ] UAT dashboard fetches the MRW board, lists In Development issues with per-issue UAT dates, lists InfoSec and UAT Sign-Off from the same board response, applies weekend/lookahead rules, and writes one self-contained HTML file atomically.
 - [ ] Both CLI entrypoints implement the flags and runtime files in §9, with clean shutdown on signal and documented exit codes.
-- [ ] Unit tests cover parsing, evaluation, auth TTL, retry, date/weekend logic, HTML escaping and CLI offline runs with ≥80% coverage.
+- [ ] Unit tests cover parsing, evaluation, cookie injection, mail payload exactness, retry, date/weekend logic, HTML escaping and CLI offline runs with ≥80% coverage.

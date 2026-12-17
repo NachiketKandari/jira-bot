@@ -31,8 +31,8 @@ func TestLoadShippedConfig(t *testing.T) {
 	if cfg.CCB.SubjectPrefix == "" {
 		t.Fatal("ccb.subject_prefix is empty")
 	}
-	if cfg.Jira.Auth.TokenTTLDays != 30 {
-		t.Fatalf("ttl = %d", cfg.Jira.Auth.TokenTTLDays)
+	if cfg.Mail.Payload != (MailPayload{}) {
+		t.Fatalf("shipped config should not contain captured mail payload values: %+v", cfg.Mail.Payload)
 	}
 	if !filepath.IsAbs(cfg.UAT.OutputPath) {
 		t.Fatalf("output path not resolved: %q", cfg.UAT.OutputPath)
@@ -59,9 +59,9 @@ func TestLoadValidation(t *testing.T) {
 		want string
 	}{
 		{
-			name: "bad ttl",
-			body: "jira:\n  auth:\n    token_ttl_days: 31\n",
-			want: "token_ttl_days",
+			name: "removed auth token fields rejected",
+			body: "jira:\n  auth:\n    token: abc\n",
+			want: "token",
 		},
 		{
 			name: "target missing",
@@ -97,8 +97,8 @@ func TestLoadValidation(t *testing.T) {
 	}
 }
 
-func TestDurationAndTTL(t *testing.T) {
-	p := writeTempConfig(t, "jira:\n  timeout: 45s\n  auth:\n    token_ttl_days: 90\n")
+func TestDurationAndCookie(t *testing.T) {
+	p := writeTempConfig(t, "jira:\n  timeout: 45s\n  auth:\n    cookie: \"JSESSIONID=abc\"\n")
 	cfg, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
@@ -106,8 +106,36 @@ func TestDurationAndTTL(t *testing.T) {
 	if cfg.Jira.Timeout.Duration() != 45*time.Second {
 		t.Fatalf("timeout = %s", cfg.Jira.Timeout)
 	}
-	if cfg.Jira.Auth.TokenTTLDays != 90 {
-		t.Fatalf("ttl = %d", cfg.Jira.Auth.TokenTTLDays)
+	if cfg.Jira.Auth.Cookie != "JSESSIONID=abc" {
+		t.Fatalf("cookie = %q", cfg.Jira.Auth.Cookie)
+	}
+}
+
+func TestLoadMailPayload(t *testing.T) {
+	body := `mail:
+  payload:
+    docType: "TESTDOC"
+    jsonPayload:
+      sequenceNumber: "seq-test"
+      matchAccount: "acct-test"
+      toEmailAddress: "ops@example.test"
+      statementDate: "2026-01-02"
+      fileName: "file-test"
+      customerName: "Test Customer"
+      schemeName: "TEST"
+      oneTimePassword: "otp-test"
+`
+	cfg, err := Load(writeTempConfig(t, body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cfg.Mail.Payload
+	if got.DocType != "TESTDOC" || got.JSONPayload.SequenceNumber != "seq-test" ||
+		got.JSONPayload.MatchAccount != "acct-test" || got.JSONPayload.ToEmailAddress != "ops@example.test" ||
+		got.JSONPayload.StatementDate != "2026-01-02" || got.JSONPayload.FileName != "file-test" ||
+		got.JSONPayload.CustomerName != "Test Customer" || got.JSONPayload.SchemeName != "TEST" ||
+		got.JSONPayload.OneTimePassword != "otp-test" {
+		t.Fatalf("payload = %+v", got)
 	}
 }
 

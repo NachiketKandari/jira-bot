@@ -53,15 +53,7 @@ type Jira struct {
 }
 
 type Auth struct {
-	Cookie         string   `yaml:"cookie"`
-	Token          string   `yaml:"token"`
-	RefreshToken   string   `yaml:"refresh_token"`
-	TokenTTLDays   int      `yaml:"token_ttl_days"`
-	TokenIssuedAt  string   `yaml:"token_issued_at"`
-	TokenStorePath string   `yaml:"token_store_path"`
-	RefreshURL     string   `yaml:"refresh_url"`
-	ExpirySkew     Duration `yaml:"expiry_skew"`
-	CookieMode     string   `yaml:"cookie_mode"`
+	Cookie string `yaml:"cookie"`
 }
 
 type CCB struct {
@@ -97,14 +89,29 @@ type PollRule struct {
 }
 
 type Mail struct {
-	Endpoint      string            `yaml:"endpoint"`
-	APIKey        string            `yaml:"api_key"`
-	DocType       string            `yaml:"doc_type"`
-	Timeout       Duration          `yaml:"timeout"`
-	Retries       int               `yaml:"retries"`
-	ToEmail       string            `yaml:"to_email"`
-	SubjectPrefix string            `yaml:"subject_prefix"`
-	Payload       map[string]string `yaml:"payload"`
+	Endpoint string      `yaml:"endpoint"`
+	APIKey   string      `yaml:"api_key"`
+	Timeout  Duration    `yaml:"timeout"`
+	Retries  int         `yaml:"retries"`
+	Payload  MailPayload `yaml:"payload"`
+}
+
+// MailPayload is the exact request body shape captured from the mail gateway.
+type MailPayload struct {
+	DocType     string          `yaml:"docType"`
+	JSONPayload MailJSONPayload `yaml:"jsonPayload"`
+}
+
+// MailJSONPayload holds the eight string fields from the captured request.
+type MailJSONPayload struct {
+	SequenceNumber  string `yaml:"sequenceNumber"`
+	MatchAccount    string `yaml:"matchAccount"`
+	ToEmailAddress  string `yaml:"toEmailAddress"`
+	StatementDate   string `yaml:"statementDate"`
+	FileName        string `yaml:"fileName"`
+	CustomerName    string `yaml:"customerName"`
+	SchemeName      string `yaml:"schemeName"`
+	OneTimePassword string `yaml:"oneTimePassword"`
 }
 
 type UAT struct {
@@ -147,12 +154,6 @@ func Default() *Config {
 			Headers: map[string]string{
 				"X-Requested-With": "XMLHttpRequest",
 			},
-			Auth: Auth{
-				TokenTTLDays:   30,
-				TokenStorePath: "state/auth-token.json",
-				ExpirySkew:     Duration(10 * time.Minute),
-				CookieMode:     "auto",
-			},
 		},
 		CCB: CCB{
 			DashboardEndpoint: "/rest/gadget/1.0/twodimensionalfilterstats/generate",
@@ -187,20 +188,8 @@ func Default() *Config {
 			StateFile:        "state/ccb-monitor.json",
 		},
 		Mail: Mail{
-			DocType:       "NOTIFY",
-			Timeout:       Duration(15 * time.Second),
-			Retries:       2,
-			SubjectPrefix: "[Alert]",
-			Payload: map[string]string{
-				"toEmailAddress":  "{{.To}}",
-				"statementDate":   "{{.Date}}",
-				"fileName":        "{{.FileName}}",
-				"customerName":    "{{.Subject}}",
-				"schemeName":      "AUTOMATION",
-				"sequenceNumber":  "{{.Sequence}}",
-				"matchAccount":    "{{.MatchAccount}}",
-				"oneTimePassword": "{{.Body}}",
-			},
+			Timeout: Duration(15 * time.Second),
+			Retries: 2,
 		},
 		UAT: UAT{
 			BoardEndpoint:      "/rest/greenhopper/1.0/xboard/plan/backlog/data.json",
@@ -249,7 +238,6 @@ func Load(path string) (*Config, error) {
 	}
 	cfg.CCB.StateFile = resolve(base, cfg.CCB.StateFile)
 	cfg.UAT.OutputPath = resolve(base, cfg.UAT.OutputPath)
-	cfg.Jira.Auth.TokenStorePath = resolve(base, cfg.Jira.Auth.TokenStorePath)
 	return cfg, nil
 }
 
@@ -270,12 +258,6 @@ func (c *Config) Validate() error {
 	}
 	if c.Jira.Timeout.Duration() <= 0 {
 		return errors.New("config: jira.timeout must be positive")
-	}
-	if c.Jira.Auth.TokenTTLDays != 30 && c.Jira.Auth.TokenTTLDays != 90 {
-		return fmt.Errorf("config: jira.auth.token_ttl_days must be 30 or 90, got %d", c.Jira.Auth.TokenTTLDays)
-	}
-	if mode := c.Jira.Auth.CookieMode; mode != "auto" && mode != "cookie" && mode != "token" {
-		return fmt.Errorf("config: jira.auth.cookie_mode must be auto, cookie or token, got %q", mode)
 	}
 	if c.CCB.DashboardEndpoint == "" || c.CCB.FilterID == "" {
 		return errors.New("config: ccb.dashboard_endpoint and ccb.filter_id are required")

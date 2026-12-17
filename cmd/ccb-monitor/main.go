@@ -46,7 +46,7 @@ func run(ctx context.Context, cfgPath string, once bool, logger *slog.Logger) er
 	if err != nil {
 		return err
 	}
-	provider, err := auth.New(cfg.Jira.Auth, clock.RealClock{})
+	provider, err := auth.New(cfg.Jira.Auth)
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func run(ctx context.Context, cfgPath string, once bool, logger *slog.Logger) er
 		HTTP:             http.DefaultClient,
 		Now:              time.Now,
 	})
-	mailClient := mail.New(cfg.Mail, http.DefaultClient, time.Now)
+	mailClient := mail.New(cfg.Mail, http.DefaultClient)
 
 	policy := ccb.Policy{
 		OrderedProducts:     append([]string(nil), cfg.CCB.OrderedProducts...),
@@ -88,8 +88,6 @@ func run(ctx context.Context, cfgPath string, once bool, logger *slog.Logger) er
 		Source: &dashboardSource{client: client, cfg: cfg},
 		Notifier: &mailNotifier{
 			client: mailClient,
-			cfg:    cfg,
-			now:    time.Now,
 		},
 		Clock:     clock.RealClock{},
 		Sleeper:   clock.RealSleeper{},
@@ -120,18 +118,8 @@ func (s *dashboardSource) Fetch(ctx context.Context) ([]byte, error) {
 
 type mailNotifier struct {
 	client *mail.Client
-	cfg    *config.Config
-	now    func() time.Time
 }
 
 func (n *mailNotifier) Notify(ctx context.Context, subject, body string) error {
-	now := n.now()
-	return n.client.Send(ctx, mail.Message{
-		To:           n.cfg.Mail.ToEmail,
-		Subject:      subject,
-		Body:         body,
-		Date:         now.Format("2006-01-02"),
-		Sequence:     now.Format("150405"),
-		MatchAccount: n.cfg.CCB.FilterID,
-	})
+	return n.client.Send(ctx)
 }

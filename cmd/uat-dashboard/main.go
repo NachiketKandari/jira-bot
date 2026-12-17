@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"jira-automation/internal/auth"
-	"jira-automation/internal/clock"
 	"jira-automation/internal/config"
 	"jira-automation/internal/jira"
 	"jira-automation/internal/report"
@@ -47,7 +46,7 @@ func run(cfgPath, outputOverride, nowFlag string) error {
 		}
 	}
 
-	provider, err := auth.New(cfg.Jira.Auth, clock.RealClock{})
+	provider, err := auth.New(cfg.Jira.Auth)
 	if err != nil {
 		return err
 	}

@@ -22,10 +22,12 @@ go build -o /tmp/uat-dashboard ./cmd/uat-dashboard
   where all environment-specific values live.
 - `internal/config` — strict YAML loading, defaults, validation, relative-path
   resolution.
-- `internal/auth` — cookie / bearer token / refresh-token config, TTL
-  (`token_ttl_days`: 30 or 90), expiry check and optional local token store.
-- `internal/jira` — read-only Jira HTTP client for the dashboard, GreenHopper
-  board, and per-issue endpoints. Sends `x-ausername` from `jira.user_id`.
+- `internal/auth` — Jira session cookie config; sends the configured `Cookie`
+  header verbatim (the captured requests use cookie auth only).
+- `internal/jira` — read-only Jira HTTP client for the CCB dashboard, GreenHopper
+  board, and per-issue endpoints. Every Jira request is a GET; sends
+  `x-ausername` from `jira.user_id`. The only non-GET request in the whole app
+  is the configured mail gateway POST.
 - `internal/ccb` — dashboard parser, product-order evaluation, threshold
   notification dedupe, dynamic polling schedule, backoff and state file.
 - `internal/mail` — configurable mail-gateway JSON sender (`x-api-key`,
@@ -56,11 +58,14 @@ remaining = sum of Submitted counts for products listed before target_product
   failures use exponential backoff.
 - `-once` performs one fetch/evaluate/notify cycle and exits (cron-friendly);
   without it, the command runs until SIGINT/SIGTERM.
-- Mail subject prefix comes from `ccb.subject_prefix` / `mail.subject_prefix`.
+- Notification subject prefix comes from `ccb.subject_prefix`. The mail
+  request body is the exact captured gateway payload configured under
+  `mail.payload` (`docType` + the eight `jsonPayload` fields, no extra keys).
 
 ## 2. Daily UAT checker (one-shot CLI)
 
-`uat-dashboard` runs once and writes an HTML report (`uat.output_path`):
+`uat-dashboard` runs once (schedule it at EOD, for example cron `0 16 * * 1-5`)
+and writes an HTML report (`uat.output_path`):
 
 ```bash
 cd jira-testing
@@ -87,10 +92,10 @@ go run ./cmd/uat-dashboard -config config.yaml
 
 ## Configuration to fill
 
-- `jira.base_url`, `jira.user_id`, and auth (`jira.auth.cookie` or token /
-  refresh token; `token_ttl_days` is 30 or 90).
+- `jira.base_url`, `jira.user_id`, and `jira.auth.cookie` (full browser
+  `Cookie` header; no bearer/refresh token is used).
 - `ccb.filter_id`, `ccb.y_stat_type`, `ccb.ordered_products`,
   `ccb.target_product`, and `ccb.product_aliases`.
-- `mail.endpoint`, `mail.api_key`, `mail.to_email`, `mail.doc_type` and the
-  exact `mail.payload` fields expected by the mail gateway.
+- `mail.endpoint`, `mail.api_key`, and `mail.payload` (fill in the `docType`
+  and all eight `jsonPayload` values for your gateway).
 - `uat.fields.*`, `uat.selected_project_key`, and `uat.report_title`.

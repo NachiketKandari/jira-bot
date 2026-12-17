@@ -286,7 +286,7 @@ Rules:
 5. **Crash safety**: write state atomically after sending email; if email send fails, do not mark notified, retry email (or mark pending) on next cycle. Use an idempotency token in state to avoid double-send if crash happens between send and state write (best-effort: log `emailSentAt` before state write; on restart within cooldown, suppress).
 6. **Config change invalidation**: when `sig(p)` changes (e.g., user changes threshold 3 -> 4), treat as new condition (reset `wasQualifying`), but respect cooldown.
 
-Email send contract (from `captured sample` sample): POST JSON with header `x-api-key` and `Content-Type: application/json`; `docType`, `jsonPayload.sequenceNumber`, `matchAccount`, `toEmailAddress`, `statementDate`, `fileName`, `customerName`, `schemeName`, `oneTimePassword` are placeholders in the sample. For this feature, map: `toEmailAddress` = config recipient, `statementDate` = run date, `fileName` = stable ID like `ccb_<date>_<sig>_<seq>`, and put the actual alert subject/body in configured template fields. Secrets and recipient come from config/env only — never logged.
+Email send contract: POST JSON with headers `x-api-key` and `Content-Type: application/json` only. The body has exactly two top-level keys (`docType`, `jsonPayload`) and the eight `jsonPayload` string fields (`sequenceNumber`, `matchAccount`, `toEmailAddress`, `statementDate`, `fileName`, `customerName`, `schemeName`, `oneTimePassword`), with no added/changed fields. All values are filled in by the operator under `mail.payload` in `config.yaml`; secrets and recipient come from config only and are never logged.
 
 Error/backoff policy:
 

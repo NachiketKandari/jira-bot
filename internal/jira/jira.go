@@ -238,7 +238,7 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values, acc
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-			return nil, fmt.Errorf("%w: Jira returned HTTP %d for %s %s; credentials may have expired, update jira.auth.cookie or jira.auth.token in config.yaml",
+			return nil, fmt.Errorf("%w: Jira returned HTTP %d for %s %s; credentials may have expired, update jira.auth.cookie in config.yaml",
 				ErrUnauthorized, resp.StatusCode, http.MethodGet, target.Path)
 		}
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, errorSnippetBytes))

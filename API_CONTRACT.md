@@ -420,29 +420,29 @@ Key points:
 ## 6. Email sending curl (end of capture)
 
 - **Method:** `POST`
-- **Endpoint:** `<EMAIL_ENDPOINT_FROM_CONFIG>` (capture shows literal `from config`; actual URL is not present, must come from config).
+- **Endpoint:** `<EMAIL_ENDPOINT_FROM_CONFIG>` (actual URL comes from config).
 - **Headers:**
-  - `x-api-key: <API_KEY_FROM_CONFIG>` (capture: `takefrom config` placeholder)
+  - `x-api-key: <API_KEY_FROM_CONFIG>`
   - `Content-Type: application/json`
-- **JSON payload structure:**
+- **JSON payload structure** (all values are configured by the operator under `mail.payload`):
 
 ```json
 {
-  "docType": "NOTIFY",
+  "docType": "<configured>",
   "jsonPayload": {
-    "sequenceNumber": "<string>",
-    "matchAccount": "<string>",
-    "toEmailAddress": "<email-from-config>",
-    "statementDate": "YYYY-MM-DD",
-    "fileName": "<string>",
-    "customerName": "<customer-name>",
-    "schemeName": "<string>",
-    "oneTimePassword": "<string>"
+    "sequenceNumber": "<configured>",
+    "matchAccount": "<configured>",
+    "toEmailAddress": "<configured>",
+    "statementDate": "<configured>",
+    "fileName": "<configured>",
+    "customerName": "<configured>",
+    "schemeName": "<configured>",
+    "oneTimePassword": "<configured>"
   }
 }
 ```
 
-- Observed shape details: `docType` is `"NOTIFY"`; `jsonPayload` contains those 8 string fields. Capture's `fileName` follows `<matchAccount>_<YYYYMMDD>_<sequenceNumber>_NOTIFY`; `statementDate` is ISO date `YYYY-MM-DD`; `oneTimePassword` is a colon/semicolon-delimited string. Do not copy the capture's account/email/customer/OTP values into code or docs.
+- Observed shape details: `docType` is a configured string; `jsonPayload` contains exactly those 8 string fields and no extra fields. `statementDate` is ISO date `YYYY-MM-DD`; `oneTimePassword` is a colon/semicolon-delimited string. Values are supplied only via `config.yaml` (`mail.payload`). Headers are only `x-api-key` and `Content-Type: application/json`.
 
 ---
 
