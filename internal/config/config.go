@@ -139,17 +139,26 @@ type UATStatuses struct {
 }
 
 type UATFields struct {
-	PlannedUAT      string `yaml:"planned_uat"`
-	AmendedUAT      string `yaml:"amended_uat"`
-	InfoSecStatus   string `yaml:"infosec_status"`
-	ActualUAT       string `yaml:"actual_uat"`
-	DeliveryTeam    string `yaml:"delivery_team"`
-	BusinessFeature string `yaml:"business_feature"`
-	RequestCategory string `yaml:"request_category"`
-	Product         string `yaml:"product"`
+	PlannedUAT         string `yaml:"planned_uat"`
+	AmendedUAT         string `yaml:"amended_uat"`
+	InfoSecStatus      string `yaml:"infosec_status"`
+	ActualUAT          string `yaml:"actual_uat"`
+	InfoSecSignOffDate string `yaml:"infosec_signoff_date"`
+	DeliveryTeam       string `yaml:"delivery_team"`
+	BusinessFeature    string `yaml:"business_feature"`
+	RequestCategory    string `yaml:"request_category"`
+	Product            string `yaml:"product"`
 }
 
+// UAT scope mode values.
+const (
+	UATScopeModeMyIssues = "my_issues"
+	UATScopeModeMFNew    = "mf_new"
+	UATScopeModeMFLegacy = "mf_legacy"
+)
+
 type UATScope struct {
+	Mode                string            `yaml:"mode"`
 	User                UATUserScope      `yaml:"user"`
 	QuickFilters        UATQuickFilters   `yaml:"quick_filters"`
 	ProjectKey          string            `yaml:"project_key"`
@@ -241,6 +250,10 @@ func Default() *Config {
 				BusinessFeature: "customfield_10338",
 				RequestCategory: "customfield_10409",
 			},
+			Scope: UATScope{
+				Mode:         UATScopeModeMyIssues,
+				QuickFilters: UATQuickFilters{OnlyMyIssues: "95"},
+			},
 			WeekendLookahead: true,
 			ReportTitle:      "Daily UAT Checker",
 			OutputPath:       "out/uat-dashboard.html",
@@ -324,6 +337,7 @@ func (c *Config) normalize() {
 	trim(&c.UAT.Fields.AmendedUAT)
 	trim(&c.UAT.Fields.InfoSecStatus)
 	trim(&c.UAT.Fields.ActualUAT)
+	trim(&c.UAT.Fields.InfoSecSignOffDate)
 	trim(&c.UAT.Fields.DeliveryTeam)
 	trim(&c.UAT.Fields.BusinessFeature)
 	trim(&c.UAT.Fields.RequestCategory)
@@ -340,6 +354,15 @@ func (c *Config) normalize() {
 	normalizeStrings(c.UAT.Scope.Products)
 	trim(&c.UAT.ReportTitle)
 	trim(&c.UAT.OutputPath)
+	c.UAT.Scope.Mode = NormalizeUATScopeMode(c.UAT.Scope.Mode)
+}
+
+// NormalizeUATScopeMode accepts common spellings such as "My Issues",
+// "mf-new" or "MF Legacy" and returns the canonical snake_case mode.
+func NormalizeUATScopeMode(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.NewReplacer("_", " ", "-", " ").Replace(s)
+	return strings.Join(strings.Fields(s), "_")
 }
 
 func normalizeStrings(values []string) {
@@ -448,6 +471,7 @@ func (c *Config) Validate() error {
 		{"amended_uat", c.UAT.Fields.AmendedUAT, true},
 		{"infosec_status", c.UAT.Fields.InfoSecStatus, true},
 		{"actual_uat", c.UAT.Fields.ActualUAT, false},
+		{"infosec_signoff_date", c.UAT.Fields.InfoSecSignOffDate, false},
 		{"delivery_team", c.UAT.Fields.DeliveryTeam, false},
 		{"business_feature", c.UAT.Fields.BusinessFeature, false},
 		{"request_category", c.UAT.Fields.RequestCategory, false},
@@ -466,12 +490,33 @@ func (c *Config) Validate() error {
 	if c.UAT.Scope.User.DisplayName != "" && c.UAT.Scope.User.AccountID == "" {
 		return errors.New("config: uat.scope.user.display_name requires uat.scope.user.account_id")
 	}
-	if c.UAT.Scope.User.OnlyMyIssues {
-		if c.UAT.Scope.User.AccountID == "" && c.UAT.Scope.QuickFilters.OnlyMyIssues == "" && c.UAT.ActiveQuickFilters == "" {
-			return errors.New("config: uat.scope.user.only_my_issues requires uat.scope.user.account_id, uat.scope.quick_filters.only_my_issues or uat.active_quick_filters")
+	mode := NormalizeUATScopeMode(c.UAT.Scope.Mode)
+	switch mode {
+	case UATScopeModeMyIssues:
+		if c.UAT.Scope.QuickFilters.OnlyMyIssues == "" && c.UAT.Scope.User.AccountID == "" && c.UAT.ActiveQuickFilters == "" {
+			return errors.New("config: uat.scope.mode my_issues requires uat.scope.quick_filters.only_my_issues, uat.scope.user.account_id or uat.active_quick_filters")
 		}
-	} else if c.UAT.Scope.QuickFilters.OnlyMyIssues != "" {
-		return errors.New("config: uat.scope.quick_filters.only_my_issues requires uat.scope.user.only_my_issues: true")
+	case UATScopeModeMFNew, UATScopeModeMFLegacy:
+		if c.UAT.Fields.DeliveryTeam == "" {
+			return errors.New("config: uat.scope.mode mf_new/mf_legacy requires uat.fields.delivery_team")
+		}
+		requiredTeam := "MF New"
+		if mode == UATScopeModeMFLegacy {
+			requiredTeam = "MF Legacy"
+		}
+		if len(c.UAT.Scope.DeliveryTeams) > 0 &&
+			!(len(c.UAT.Scope.DeliveryTeams) == 1 && strings.EqualFold(normalizeKeyword(c.UAT.Scope.DeliveryTeams[0]), normalizeKeyword(requiredTeam))) {
+			return fmt.Errorf("config: uat.scope.mode %s conflicts with uat.scope.delivery_team; leave delivery_team empty or set [%q]", mode, requiredTeam)
+		}
+		if mode == UATScopeModeMFLegacy {
+			for raw, label := range c.UAT.Scope.DeliveryTeamAliases {
+				if normalizeKeyword(raw) == "mf" && !strings.EqualFold(normalizeKeyword(label), normalizeKeyword("MF Legacy")) {
+					return fmt.Errorf("config: uat.scope.delivery_team_aliases key %q maps to %q, but mf_legacy requires MF Legacy", raw, label)
+				}
+			}
+		}
+	default:
+		return fmt.Errorf("config: uat.scope.mode must be my_issues, mf_new or mf_legacy, got %q", c.UAT.Scope.Mode)
 	}
 	for _, list := range []struct {
 		key    string
@@ -494,7 +539,7 @@ func (c *Config) Validate() error {
 		if raw == "" || label == "" {
 			return errors.New("config: uat.scope.delivery_team_aliases keys and values must be non-empty")
 		}
-		key := strings.ToLower(strings.Join(strings.Fields(raw), " "))
+		key := normalizeKeyword(raw)
 		if seenAliases[key] {
 			return fmt.Errorf("config: duplicate uat.scope.delivery_team_aliases key %q", raw)
 		}
@@ -535,6 +580,10 @@ func validFilterID(s string) bool {
 	}
 	n, err := strconv.Atoi(rest)
 	return err == nil && n > 0
+}
+
+func normalizeKeyword(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(s)), " "))
 }
 
 func validCustomFieldID(s string) bool {

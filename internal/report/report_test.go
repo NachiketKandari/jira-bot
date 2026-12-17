@@ -25,6 +25,7 @@ func sampleReport() *uat.Report {
 			{
 				Key:             "MRW-99",
 				Summary:         `<script>alert("xss")</script> overdue issue`,
+				AssigneeName:    "Alice <dev>",
 				Status:          "In Development",
 				PlannedUAT:      "2026-12-10",
 				EffectiveUAT:    "2026-12-10",
@@ -39,6 +40,7 @@ func sampleReport() *uat.Report {
 			{
 				Key:             "MRW-101",
 				Summary:         "Due today issue",
+				Assignee:        "user-123",
 				Status:          "In Development",
 				PlannedUAT:      "2026-12-17",
 				EffectiveUAT:    "2026-12-17",
@@ -52,6 +54,7 @@ func sampleReport() *uat.Report {
 			{
 				Key:             "MRW-106",
 				Summary:         "Amended wins & <unsafe>",
+				AssigneeName:    "Bob",
 				Status:          "In Development",
 				PlannedUAT:      "2026-12-17",
 				AmendedUAT:      "2026-12-18",
@@ -73,22 +76,28 @@ func sampleReport() *uat.Report {
 		},
 		InfoSec: []uat.ReportIssue{
 			{
-				Key:     "MRW-107",
-				Summary: "",
-				Status:  "InfoSec",
-				JiraURL: "https://jira.example.test/browse/MRW-107",
+				Key:                "MRW-107",
+				Summary:            "",
+				AssigneeName:       "Dev One",
+				Status:             "InfoSec",
+				ActualUAT:          "2026-10-24",
+				InfoSecSignOffDate: "2026-10-20",
+				JiraURL:            "https://jira.example.test/browse/MRW-107",
 			},
 		},
 		UATSignOff: []uat.ReportIssue{
 			{
-				Key:     "MRW-108",
-				Summary: "Ready to sign off",
-				Status:  "UAT Sign-Off",
-				JiraURL: "https://jira.example.test/browse/MRW-108",
+				Key:                "MRW-108",
+				Summary:            "Ready to sign off",
+				AssigneeName:       "Dev Two",
+				Status:             "UAT Sign-Off",
+				ActualUAT:          "2026-10-26",
+				InfoSecSignOffDate: "2026-10-21",
+				JiraURL:            "https://jira.example.test/browse/MRW-108",
 			},
 		},
 		FetchFailed: []uat.FetchFailure{
-			{Key: "MRW-105", Summary: "Broken <issue>", Error: "boom & failed"},
+			{Key: "MRW-105", Summary: "Broken <issue>", AssigneeName: "Fix Dev", Error: "boom & failed"},
 		},
 		Warnings: []string{"Board may be truncated: returned 100 issues, issue_limit is 100"},
 		Counts: uat.SummaryCounts{
@@ -121,20 +130,42 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		"No UAT Date (In Development)",
 		"InfoSec — Sign-off Required",
 		"UAT Sign-Off",
-		"In Development — Fetch Failed",
+		"Fetch Failed",
+		"Per-issue details fetched for Actual UAT Date, InfoSec Sign-Off Date and Developer.",
 		`<th scope="col">Key</th>`,
 		`<th scope="col">Summary</th>`,
+		`<th scope="col">Developer</th>`,
 		`<th scope="col">Planned UAT</th>`,
-		`<th scope="col">Actual UAT</th>`,
+		`<th scope="col">Actual UAT Date</th>`,
+		`<th scope="col">InfoSec Sign-Off Date</th>`,
 		`<th scope="col">Effective UAT</th>`,
 		"Scope: <strong>user=Alice &lt;team&gt; &amp; only my issues</strong>",
 		`<td class="date">2026-12-20</td>`,
+		`<td class="date">2026-10-24</td>`,
+		`<td class="date">2026-10-20</td>`,
+		`<td class="date">2026-10-21</td>`,
+		`<td class="assignee">Alice &lt;dev&gt;</td>`,
+		`<td class="assignee">user-123</td>`,
+		`<td class="assignee">Fix Dev</td>`,
+		"Developer filter:",
+		`class="assignee-option"`,
+		`class="assignee-checkbox" value="Alice &lt;dev&gt;" checked`,
+		`class="assignee-checkbox" value="user-123" checked`,
+		`class="assignee-checkbox" value="Fix Dev" checked`,
+		`class="assignee-checkbox" value="—" checked`,
+		"<span>Unassigned</span>",
+		`id="assignee-filter"`,
+		`id="assignee-print-label"`,
+		"Object.create(null)",
+		`data-assignee="Alice &lt;dev&gt;"`,
+		`data-assignee="Fix Dev"`,
+		`data-count-section="uat-miss"`,
+		"tr[data-assignee]",
+		"No issues match selected developers",
 		`<th scope="col">Delta</th>`,
-		"Not checked per issue",
 		"Overdue 7d",
 		"Due today",
 		"Tomorrow",
-		"Open in Jira",
 		`rel="noopener noreferrer"`,
 		"Board may be truncated",
 		"— (summary not loaded)",
@@ -153,6 +184,8 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`<link rel="stylesheet"`,
 		`<b>raw</b>`,
 		`<team>`,
+		`<dev>`,
+		`Open in Jira`,
 		`Broken <issue>`,
 		`boom & failed`,
 	}
@@ -169,6 +202,41 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 	}
 }
 
+func TestAssigneeOptions(t *testing.T) {
+	r := &uat.Report{
+		UATMiss: []uat.ReportIssue{
+			{AssigneeName: "Bob"},
+			{Assignee: "acct-1"},
+			{AssigneeName: " Bob "},
+			{},
+		},
+		DueToday:    []uat.ReportIssue{{AssigneeName: "constructor"}},
+		UATWindow:   []uat.ReportIssue{{AssigneeName: "Alice"}},
+		InfoSec:     []uat.ReportIssue{{AssigneeName: "Alice"}},
+		UATSignOff:  []uat.ReportIssue{{AssigneeName: "Bob"}},
+		FetchFailed: []uat.FetchFailure{{AssigneeName: "Bob"}},
+	}
+	got := assigneeOptions(r)
+	want := []assigneeOption{
+		{Value: "acct-1", Label: "acct-1", Count: 1},
+		{Value: "Alice", Label: "Alice", Count: 2},
+		{Value: "Bob", Label: "Bob", Count: 4},
+		{Value: "constructor", Label: "constructor", Count: 1},
+		{Value: "—", Label: "Unassigned", Count: 1},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("options = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("option %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if got := assigneeOptions(nil); got != nil {
+		t.Fatalf("nil report options = %+v, want nil", got)
+	}
+}
+
 func TestRenderEmptyStates(t *testing.T) {
 	r := &uat.Report{
 		GeneratedAt: time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC),
@@ -182,8 +250,17 @@ func TestRenderEmptyStates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render error: %v", err)
 	}
-	if got := strings.Count(string(out), ">None<"); got < 7 {
+	html := string(out)
+	if got := strings.Count(html, ">None<"); got < 7 {
 		t.Errorf("expected at least 7 empty state rows, got %d", got)
+	}
+	for _, colspan := range []string{`colspan="9"`, `colspan="6"`, `colspan="4"`} {
+		if !strings.Contains(html, colspan) {
+			t.Errorf("empty report missing %s", colspan)
+		}
+	}
+	if strings.Contains(html, `id="assignee-filter"`) || strings.Contains(html, "<script>") {
+		t.Error("empty report should not render the assignee filter or inline script")
 	}
 }
 

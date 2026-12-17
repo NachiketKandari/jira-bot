@@ -32,8 +32,9 @@ go build -o /tmp/uat-dashboard ./cmd/uat-dashboard
   notification dedupe, dynamic polling schedule, backoff and state file.
 - `internal/mail` — configurable mail-gateway JSON sender (`x-api-key`,
   `docType`, and the configured `jsonPayload` values).
-- `internal/uat` — board parsing, In-Development-only per-issue date extraction
-  (Planned/Amended UAT), Friday/weekend lookahead, categories.
+- `internal/uat` — board parsing, per-issue date/field extraction for In
+  Development, InfoSec and UAT Sign-Off, scope/mode filtering, Friday/weekend
+  lookahead, categories.
 - `internal/report` — self-contained HTML dashboard writer; title comes from
   `uat.report_title`.
 
@@ -75,39 +76,49 @@ go run ./cmd/uat-dashboard -config config.yaml
 ```
 
 - Fetches the configured GreenHopper board once (`uat.selected_project_key`,
-  `uat.rapid_view_id`). Only issues whose status is exactly
-  `uat.statuses.in_development` get a per-issue call.
+  `uat.rapid_view_id`). Issues whose status is In Development, InfoSec or UAT
+  Sign-Off get a per-issue details call.
+- `uat.scope.mode` selects the ticket scope:
+  - `my_issues` (default) — sends the My Issues quick filter (`activeQuickFilters=95`)
+    and skips hidden issues;
+  - `mf_new` — Delivery Team `MF New`;
+  - `mf_legacy` — Delivery Team `MF Legacy` (raw Jira value `MF` mapped by
+    `delivery_team_aliases`).
+  Additional scope knobs (user, project/issue type, delivery team narrowing,
+  business feature, request category, product) can further restrict results.
 - Per-issue response dates come from the `datesmodule` HTML using configured
-  field ids (`uat.fields.planned_uat`, `uat.fields.amended_uat`). Extraction
-  reads `<time datetime="YYYY-MM-DD">` first, then falls back to `title`/visible
-  text formats such as `28/Sep/26` and `22/06/2026` (numeric dates are parsed
-  day-first). A valid amended date wins; otherwise planned is used.
-- The dashboard also shows Actual UAT Date (`uat.fields.actual_uat`) when
-  present.
-- Optional `uat.scope` restricts the report by user (`user.account_id`, with
-  optional `user.display_name`), only-my-issues
-  (`quick_filters.only_my_issues` + `only_my_issues: true`), project/issue
-  type, delivery team (`delivery_team` with `delivery_team_aliases`), business
-  feature, request category, or product. Empty/false/[] means no restriction.
-  Scope details are shown in the dashboard header; malformed scope values
-  fail config validation.
-- `InfoSec` and `UAT Sign-Off` issues are listed from board data only — no
-  per-issue calls are made for them.
+  field ids (`uat.fields.planned_uat`, `uat.fields.amended_uat`,
+  `uat.fields.actual_uat`, and optional `uat.fields.infosec_signoff_date`).
+  Extraction reads `<time datetime="YYYY-MM-DD">` first, then falls back to
+  `title`/visible text formats such as `28/Sep/26` and `22/06/2026` (numeric
+  dates are parsed day-first). A valid amended date wins; otherwise planned is
+  used.
+- InfoSec and UAT Sign-Off tables show Developer, Actual UAT Date and InfoSec
+  Sign-Off Date. The captured Jira issue screen has no InfoSec sign-off date
+  field, so set `uat.fields.infosec_signoff_date` to the real field id when
+  available; otherwise that column shows `—`.
+- Tables no longer repeat an "Open in Jira" column; the issue key itself links
+  to Jira, and a Developer column shows who the issue is assigned to.
+- The dashboard includes an inline **Developer filter** in the header: choose
+  any combination of assignees to show only their rows; section tables and
+  summary card counts update live. The report remains self-contained with no
+  external assets.
 - Lookahead: tomorrow normally; when today is Friday, Saturday through Monday
   are included (Thursday naturally covers Friday). Configurable with
   `uat.weekend_lookahead`.
 - Dashboard title comes from `uat.report_title`.
 - Dashboard sections: UAT Miss, Going to be UAT miss — Due Today, Going to be
   UAT miss — UAT Window, No UAT Date, InfoSec — Sign-off Required, UAT
-  Sign-Off, and In Development — Fetch Failed.
+  Sign-Off, and Fetch Failed.
 
 ## Configuration to fill
 
 `config.yaml` is tracked with safe empty placeholders for credentials,
 payload values and personal identifiers. Keep real cookie/API-key/payload
 values out of commits. `uat.scope.user.display_name` requires
-`uat.scope.user.account_id`; `uat.scope.quick_filters.only_my_issues` requires
-`uat.scope.user.only_my_issues: true`.
+`uat.scope.user.account_id`. Use `uat.scope.mode: my_issues | mf_new |
+mf_legacy` to select the ticket scope; changing only `mode` is safe — residual
+quick-filter/only-my-issues/user-account settings are ignored in MF modes.
 
 - `jira.base_url`, `jira.user_id`, and `jira.auth.cookie` (full browser
   `Cookie` header; no bearer/refresh token is used).
@@ -115,7 +126,7 @@ values out of commits. `uat.scope.user.display_name` requires
   `ccb.target_product`, and `ccb.product_aliases`.
 - `mail.endpoint`, `mail.api_key`, and `mail.payload` (fill in the `docType`
   and all eight `jsonPayload` values for your gateway).
-- `uat.fields.*` (defaults match the captured field ids), `uat.scope.*`
-  (user, project/issue type, delivery team, business feature, request
-  category, product, only-my-issues), `uat.selected_project_key`, and
+- `uat.fields.*` (defaults match the captured field ids; set
+  `infosec_signoff_date` if the field exists on your Jira screen),
+  `uat.scope.mode`, `uat.scope.*`, `uat.selected_project_key`, and
   `uat.report_title`.

@@ -7,14 +7,15 @@ import (
 	"fmt"
 	"html/template"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
 	"jira-automation/internal/uat"
 )
 
-// Render renders r as a self-contained HTML document (inline CSS, no external
-// assets or JavaScript). All dynamic text is escaped by html/template.
+// Render renders r as a self-contained HTML document (inline CSS and inline
+// JavaScript, no external assets). All dynamic text is escaped by html/template.
 func Render(r *uat.Report) ([]byte, error) {
 	if r == nil {
 		return nil, errors.New("report: nil report")
@@ -27,13 +28,15 @@ func Render(r *uat.Report) ([]byte, error) {
 }
 
 var pageTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
-	"orDash":       orDash,
-	"sourceLabel":  sourceLabel,
-	"deltaText":    deltaText,
-	"formatTime":   formatTime,
-	"summaryLabel": summaryLabel,
-	"jiraLink":     jiraLink,
-	"failureData":  failureData,
+	"orDash":          orDash,
+	"sourceLabel":     sourceLabel,
+	"deltaText":       deltaText,
+	"formatTime":      formatTime,
+	"summaryLabel":    summaryLabel,
+	"developerName":   developerName,
+	"assigneeOptions": assigneeOptions,
+	"jiraLink":        jiraLink,
+	"failureData":     failureData,
 }).Parse(pageHTML))
 
 type failureView struct {
@@ -95,4 +98,64 @@ func summaryLabel(s string) string {
 		return "— (summary not loaded)"
 	}
 	return s
+}
+
+func developerName(name, id string) string {
+	if trimmed := strings.TrimSpace(name); trimmed != "" {
+		return trimmed
+	}
+	if trimmed := strings.TrimSpace(id); trimmed != "" {
+		return trimmed
+	}
+	return "—"
+}
+
+type assigneeOption struct {
+	Value string
+	Label string
+	Count int
+}
+
+// assigneeOptions returns the distinct developers present in the report for
+// the interactive HTML assignee filter, preserving counts across all sections.
+func assigneeOptions(r *uat.Report) []assigneeOption {
+	if r == nil {
+		return nil
+	}
+	index := map[string]int{}
+	var options []assigneeOption
+	add := func(name, id string) {
+		value := developerName(name, id)
+		idx, ok := index[value]
+		if !ok {
+			label := value
+			if value == "—" {
+				label = "Unassigned"
+			}
+			index[value] = len(options)
+			options = append(options, assigneeOption{Value: value, Label: label})
+			idx = index[value]
+		}
+		options[idx].Count++
+	}
+	lists := [][]uat.ReportIssue{
+		r.UATMiss, r.DueToday, r.UATWindow, r.NoUATDate, r.InfoSec, r.UATSignOff,
+	}
+	for _, list := range lists {
+		for _, issue := range list {
+			add(issue.AssigneeName, issue.Assignee)
+		}
+	}
+	for _, failure := range r.FetchFailed {
+		add(failure.AssigneeName, failure.Assignee)
+	}
+	sort.SliceStable(options, func(i, j int) bool {
+		li := strings.ToLower(options[i].Label)
+		lj := strings.ToLower(options[j].Label)
+		if li != lj {
+			return li < lj
+		}
+		return options[i].Value < options[j].Value
+	})
+	return options
 }

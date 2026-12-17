@@ -128,29 +128,64 @@ func TestParseIssueDetailsWithDimensionFields(t *testing.T) {
 	  <div id="customfield_10409-val"> Technical Improvements </div>
 	  <div id="customfield_10435-val"> Required-Pending </div>
 	</div>`
-	peopleHTML := `<div id="assignee-val">
-	  <span data-id="issue_summary_assignee_decoy">Decoy</span>
-	  <span id="issue_summary_assignee_12345" rel="12345">Test User</span>
-	</div>`
-	datesHTML := `<span id="customfield_10415-val">22/06/2026</span>`
+	peopleHTML := `<div id="assignee-val"><span id="issue_summary_assignee_12345" rel="12345">Test User</span></div>
+	<span data-id="issue_summary_assignee_decoy">Decoy</span>`
+	datesHTML := `<span id="customfield_10415-val">22/06/2026</span>` +
+		`<span id="customfield_10420-val"><span title="24/Oct/26"><time datetime="2026-10-24">24/Oct/26</time></span></span>` +
+		`<span id="customfield_10421-val"><time datetime="2026-10-20">20/Oct/26</time></span>`
 	data := makeIssueJSONPanels("MRW-9", "S", "In Development", datesHTML, detailsHTML, peopleHTML)
 	got, err := ParseIssueDetailsWithFields(data, IssueFieldIDs{
-		PlannedUAT:      "customfield_10415",
-		InfoSecStatus:   "customfield_10435",
-		DeliveryTeam:    "customfield_10401",
-		BusinessFeature: "customfield_10338",
-		RequestCategory: "customfield_10409",
+		PlannedUAT:         "customfield_10415",
+		ActualUAT:          "customfield_10420",
+		InfoSecSignOffDate: "customfield_10421",
+		InfoSecStatus:      "customfield_10435",
+		DeliveryTeam:       "customfield_10401",
+		BusinessFeature:    "customfield_10338",
+		RequestCategory:    "customfield_10409",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.IssueType != "Story" || got.DeliveryTeam != "MF New" || got.BusinessFeature != "MF" ||
 		got.RequestCategory != "Technical Improvements" || got.InfoSecStatus != "Required-Pending" ||
-		got.AssigneeID != "12345" {
+		got.AssigneeID != "12345" || got.AssigneeName != "Test User" {
 		t.Fatalf("unexpected details: %+v", got)
 	}
-	if got.PlannedUAT != "2026-06-22" {
-		t.Fatalf("planned = %q", got.PlannedUAT)
+	if got.PlannedUAT != "2026-06-22" || got.ActualUAT != "2026-10-24" || got.InfoSecSignOffDate != "2026-10-20" {
+		t.Fatalf("dates = planned %q actual %q signoff %q", got.PlannedUAT, got.ActualUAT, got.InfoSecSignOffDate)
+	}
+}
+
+func TestParseIssueDetailsInfoSecSignOffDatePrefersValidPanel(t *testing.T) {
+	datesHTML := `<span id="customfield_10421-val">2026-02-30</span>`
+	detailsHTML := `<div id="customfield_10421-val"><time datetime="2026-10-20">20/Oct/26</time></div>`
+	data := makeIssueJSON("MRW-1", "S", "InfoSec", datesHTML, detailsHTML)
+	got, err := ParseIssueDetailsWithFields(data, IssueFieldIDs{InfoSecSignOffDate: "customfield_10421"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.InfoSecSignOffDate != "2026-10-20" {
+		t.Fatalf("signoff = %q, want valid details-panel date", got.InfoSecSignOffDate)
+	}
+}
+
+func TestParseIssueDetailsInfoSecSignOffDateInDetailsPanel(t *testing.T) {
+	detailsHTML := `<div id="customfield_10421-val"><span title="20/Oct/26"><time datetime="2026-10-20">20/Oct/26</time></span></div>`
+	data := makeIssueJSON("MRW-1", "S", "InfoSec", "", detailsHTML)
+	got, err := ParseIssueDetailsWithFields(data, IssueFieldIDs{InfoSecSignOffDate: "customfield_10421"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.InfoSecSignOffDate != "2026-10-20" {
+		t.Fatalf("signoff = %q", got.InfoSecSignOffDate)
+	}
+	// Empty configured field id must not extract anything.
+	got, err = ParseIssueDetailsWithFields(data, IssueFieldIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.InfoSecSignOffDate != "" {
+		t.Fatalf("expected empty signoff with empty field id, got %q", got.InfoSecSignOffDate)
 	}
 }
 

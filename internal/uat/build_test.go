@@ -112,28 +112,48 @@ func seededSource(t *testing.T) *fakeSource {
 	add("MRW-104", "Details no dates", "In Development", "2026-13-45", "2026-02-30")
 	add("MRW-106", "Details amended wins", "In Development", "2026-12-17", "2026-12-18")
 	add("MRW-110", "Details invalid amended", "In Development", "2026-12-17", "2026-02-30")
+	addBoard := func(key, summary, status, planned, actual, signoff, assigneeName string) {
+		dates := `<span id="customfield_10415-val">`
+		if planned != "" {
+			dates += `<time datetime="` + planned + `">d</time>`
+		}
+		dates += `</span><span id="customfield_10416-val"></span>`
+		if actual != "" {
+			dates += `<span id="customfield_10420-val"><time datetime="` + actual + `">x</time></span>`
+		}
+		if signoff != "" {
+			dates += `<span id="customfield_10421-val"><time datetime="` + signoff + `">x</time></span>`
+		}
+		details := `<div id="customfield_10435-val">Required-Pending</div>`
+		people := `<div id="assignee-val"><span id="issue_summary_assignee_acct-1" rel="acct-1">` + assigneeName + `</span></div>`
+		src.issues[key] = makeIssueJSONPanels(key, summary, status, dates, details, people)
+	}
+	addBoard("MRW-107", "Details InfoSec hidden", "InfoSec", "", "2026-10-24", "2026-10-20", "Alice")
+	addBoard("MRW-111", "Details InfoSec visible", "InfoSec", "", "2026-10-25", "", "Bob")
+	addBoard("MRW-108", "Details sign-off", "UAT Sign-Off", "", "2026-10-26", "2026-10-21", "Carol")
 	src.issueErrs["MRW-105"] = errors.New("boom")
 	return src
 }
 
 func baseOptions(now time.Time) Options {
 	return Options{
-		Now:                  now,
-		Location:             time.FixedZone("IST", 19800),
-		BaseURL:              "https://jira.example.test/",
-		InDevelopmentStatus:  "In Development",
-		InfoSecStatus:        "InfoSec",
-		UATSignOffStatus:     "UAT Sign-Off",
-		PlannedField:         "customfield_10415",
-		AmendedField:         "customfield_10416",
-		InfoSecField:         "customfield_10435",
-		ActualUATField:       "customfield_10420",
-		DeliveryTeamField:    "customfield_10401",
-		BusinessFeatureField: "customfield_10338",
-		RequestCategoryField: "customfield_10409",
-		ProductField:         "customfield_10450",
-		WeekendLookahead:     true,
-		FetchConcurrency:     4,
+		Now:                     now,
+		Location:                time.FixedZone("IST", 19800),
+		BaseURL:                 "https://jira.example.test/",
+		InDevelopmentStatus:     "In Development",
+		InfoSecStatus:           "InfoSec",
+		UATSignOffStatus:        "UAT Sign-Off",
+		PlannedField:            "customfield_10415",
+		AmendedField:            "customfield_10416",
+		InfoSecField:            "customfield_10435",
+		ActualUATField:          "customfield_10420",
+		InfoSecSignOffDateField: "customfield_10421",
+		DeliveryTeamField:       "customfield_10401",
+		BusinessFeatureField:    "customfield_10338",
+		RequestCategoryField:    "customfield_10409",
+		ProductField:            "customfield_10450",
+		WeekendLookahead:        true,
+		FetchConcurrency:        4,
 	}
 }
 
@@ -168,8 +188,8 @@ func TestBuildThursdayWindowAndCategories(t *testing.T) {
 		t.Errorf("WindowLabel = %q", report.WindowLabel)
 	}
 
-	// Only In Development issues fetched: 9 calls, one per key.
-	indevKeys := []string{"MRW-99", "MRW-100", "MRW-101", "MRW-102", "MRW-103", "MRW-104", "MRW-105", "MRW-106", "MRW-110"}
+	// All tracked issues fetched once: 9 In Development + 2 InfoSec + 1 UAT Sign-Off.
+	trackedKeys := []string{"MRW-99", "MRW-100", "MRW-101", "MRW-102", "MRW-103", "MRW-104", "MRW-105", "MRW-106", "MRW-110", "MRW-107", "MRW-111", "MRW-108"}
 	totalCalls := 0
 	for key, count := range src.calls {
 		totalCalls += count
@@ -177,12 +197,12 @@ func TestBuildThursdayWindowAndCategories(t *testing.T) {
 			t.Errorf("expected 1 fetch for %s, got %d", key, count)
 		}
 	}
-	if totalCalls != len(indevKeys) {
-		t.Errorf("total fetch calls = %d, want %d", totalCalls, len(indevKeys))
+	if totalCalls != len(trackedKeys) {
+		t.Errorf("total fetch calls = %d, want %d", totalCalls, len(trackedKeys))
 	}
-	for _, key := range []string{"MRW-107", "MRW-111", "MRW-108", "MRW-109", "MRW-112"} {
+	for _, key := range []string{"MRW-109", "MRW-112"} {
 		if src.callCount(key) != 0 {
-			t.Errorf("expected no fetch for non-In-Development %s, got %d", key, src.callCount(key))
+			t.Errorf("expected no fetch for untracked status %s, got %d", key, src.callCount(key))
 		}
 	}
 
@@ -284,15 +304,26 @@ func TestBuildThursdayWindowAndCategories(t *testing.T) {
 		}
 	}
 
-	// InfoSec and UAT Sign-Off preserve board order and have no effective dates.
+	// InfoSec and UAT Sign-Off preserve board order, are enriched from details,
+	// and have no effective dates.
 	if len(report.InfoSec) != 2 || report.InfoSec[0].Key != "MRW-107" || report.InfoSec[1].Key != "MRW-111" {
 		t.Fatalf("InfoSec order = %+v", report.InfoSec)
 	}
-	if report.InfoSec[0].Summary != "" || report.InfoSec[0].HasEffective || report.InfoSec[1].JiraURL != "https://jira.example.test/browse/MRW-111" {
-		t.Errorf("unexpected InfoSec rows: %+v", report.InfoSec)
+	if report.InfoSec[0].Summary != "Details InfoSec hidden" || report.InfoSec[0].ActualUAT != "2026-10-24" ||
+		report.InfoSec[0].InfoSecSignOffDate != "2026-10-20" || report.InfoSec[0].AssigneeName != "Alice" ||
+		report.InfoSec[0].HasEffective {
+		t.Errorf("unexpected InfoSec row: %+v", report.InfoSec[0])
+	}
+	if report.InfoSec[1].ActualUAT != "2026-10-25" || report.InfoSec[1].InfoSecSignOffDate != "" ||
+		report.InfoSec[1].AssigneeName != "Bob" || report.InfoSec[1].JiraURL != "https://jira.example.test/browse/MRW-111" {
+		t.Errorf("unexpected InfoSec row: %+v", report.InfoSec[1])
 	}
 	if len(report.UATSignOff) != 1 || report.UATSignOff[0].Key != "MRW-108" || report.UATSignOff[0].Status != "UAT Sign-Off" {
 		t.Fatalf("UATSignOff = %+v", report.UATSignOff)
+	}
+	if report.UATSignOff[0].ActualUAT != "2026-10-26" || report.UATSignOff[0].InfoSecSignOffDate != "2026-10-21" ||
+		report.UATSignOff[0].AssigneeName != "Carol" {
+		t.Errorf("unexpected UATSignOff row: %+v", report.UATSignOff[0])
 	}
 
 	// Warnings: unknown status warning from board + count warning + truncation.
@@ -436,7 +467,7 @@ func makeScopeIssueJSON(key, summary, status, planned, amended, deliveryTeamHTML
 	if deliveryTeamHTML != "" {
 		details += deliveryTeamHTML
 	}
-	people := `<span id="issue_summary_assignee_acct-1">Test User</span>`
+	people := `<div id="assignee-val"><span id="issue_summary_assignee_acct-1">Test User</span></div>`
 	return []byte(fmt.Sprintf(
 		`{"issue":{"key":%q,"summary":%q,"status":{"name":%q}},"panels":{"leftPanels":[{"id":"details-module","html":%q}],"rightPanels":[{"id":"datesmodule","html":%q},{"id":"peoplemodule","html":%q}]},"fields":[]}`,
 		key, summary, status, details, dates, people))
@@ -568,6 +599,59 @@ func TestBuildScopeDimensionFilters(t *testing.T) {
 	}
 	if report.Counts.InDevelopment != 1 {
 		t.Fatalf("InDevelopment = %d, want 1", report.Counts.InDevelopment)
+	}
+}
+
+func TestBuildBoardSectionScopeFilteringAndDetailsFailure(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	board := []byte(`{
+	  "entityData": {
+	    "statuses": {
+	      "10202": {"statusName": "In Development"},
+	      "10209": {"statusName": "InfoSec"},
+	      "10212": {"statusName": "UAT Sign-Off"}
+	    }
+	  },
+	  "issues": [
+	    {"key": "MRW-1", "statusId": "10209", "summary": "InfoSec MF New", "typeId": "10001", "assignee": "acct-1"},
+	    {"key": "MRW-2", "statusId": "10209", "summary": "InfoSec MF legacy", "typeId": "10001", "assignee": "acct-1"},
+	    {"key": "MRW-3", "statusId": "10212", "summary": "Signoff MF New", "typeId": "10001", "assignee": "acct-1"},
+	    {"key": "MRW-4", "statusId": "10212", "summary": "Signoff broken", "typeId": "10001", "assignee": "acct-1"}
+	  ]
+	}`)
+	src := newFakeSource(board)
+	add := func(key, summary, status, team, actual, signoff string) {
+		dates := dateSpan("customfield_10420", actual) + dateSpan("customfield_10421", signoff)
+		details := `<span id="type-val">Story</span><div id="customfield_10401-val">` + team + `</div>`
+		people := `<div id="assignee-val"><span id="issue_summary_assignee_acct-1">Test User</span></div>`
+		src.issues[key] = makeIssueJSONPanels(key, summary, status, dates, details, people)
+	}
+	add("MRW-1", "InfoSec MF New", "InfoSec", "MF New", "2026-10-24", "2026-10-20")
+	add("MRW-2", "InfoSec MF legacy", "InfoSec", "MF", "2026-10-24", "2026-10-20")
+	add("MRW-3", "Signoff MF New", "UAT Sign-Off", "MF New", "2026-10-26", "2026-10-21")
+	src.issueErrs["MRW-4"] = errors.New("details unavailable")
+	opts := baseOptions(now)
+	opts.Scope = Scope{DeliveryTeams: []string{"MF New"}}
+	report, err := Build(context.Background(), src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.InfoSec) != 1 || report.InfoSec[0].Key != "MRW-1" {
+		t.Fatalf("InfoSec = %+v", report.InfoSec)
+	}
+	if len(report.UATSignOff) != 1 || report.UATSignOff[0].Key != "MRW-3" {
+		t.Fatalf("UATSignOff = %+v", report.UATSignOff)
+	}
+	if len(report.FetchFailed) != 1 || report.FetchFailed[0].Key != "MRW-4" {
+		t.Fatalf("FetchFailed = %+v", report.FetchFailed)
+	}
+	if report.Counts.InfoSec != 1 || report.Counts.UATSignOff != 1 || report.Counts.FetchFailed != 1 {
+		t.Fatalf("counts = %+v", report.Counts)
+	}
+	info := report.InfoSec[0]
+	if info.ActualUAT != "2026-10-24" || info.InfoSecSignOffDate != "2026-10-20" ||
+		info.AssigneeName != "Test User" || info.DeliveryTeam != "MF New" {
+		t.Fatalf("InfoSec details = %+v", info)
 	}
 }
 

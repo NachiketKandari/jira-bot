@@ -41,6 +41,15 @@ func TestLoadShippedConfig(t *testing.T) {
 		cfg.UAT.Fields.InfoSecStatus != "customfield_10435" {
 		t.Fatalf("uat field ids = %+v", cfg.UAT.Fields)
 	}
+	if cfg.UAT.Scope.Mode != UATScopeModeMyIssues || cfg.UAT.Scope.QuickFilters.OnlyMyIssues != "95" {
+		t.Fatalf("shipped scope mode = %q / %q", cfg.UAT.Scope.Mode, cfg.UAT.Scope.QuickFilters.OnlyMyIssues)
+	}
+	if cfg.UAT.Scope.DeliveryTeamAliases["MF"] != "MF Legacy" {
+		t.Fatalf("delivery team aliases = %+v", cfg.UAT.Scope.DeliveryTeamAliases)
+	}
+	if cfg.UAT.Fields.InfoSecSignOffDate != "" {
+		t.Fatalf("shipped infosec_signoff_date should be empty, got %q", cfg.UAT.Fields.InfoSecSignOffDate)
+	}
 	if !filepath.IsAbs(cfg.UAT.OutputPath) {
 		t.Fatalf("output path not resolved: %q", cfg.UAT.OutputPath)
 	}
@@ -91,9 +100,44 @@ func TestLoadValidation(t *testing.T) {
 			want: "planned_uat",
 		},
 		{
-			name: "quick filter without only my issues",
-			body: "uat:\n  scope:\n    quick_filters:\n      only_my_issues: \"95\"\n",
+			name: "malformed infosec signoff date field id",
+			body: "uat:\n  fields:\n    infosec_signoff_date: soon\n",
+			want: "infosec_signoff_date",
+		},
+		{
+			name: "unknown scope mode",
+			body: "uat:\n  scope:\n    mode: full_board\n",
+			want: "mode",
+		},
+		{
+			name: "empty scope mode",
+			body: "uat:\n  scope:\n    mode: \"\"\n",
+			want: "mode",
+		},
+		{
+			name: "my issues mode without identifier",
+			body: "uat:\n  active_quick_filters: \"\"\n  scope:\n    mode: my_issues\n    user:\n      only_my_issues: true\n    quick_filters:\n      only_my_issues: \"\"\n",
 			want: "only_my_issues",
+		},
+		{
+			name: "mf new mode without delivery team field",
+			body: "uat:\n  fields:\n    delivery_team: \"\"\n  scope:\n    mode: mf_new\n",
+			want: "delivery_team",
+		},
+		{
+			name: "mf legacy mode without delivery team field",
+			body: "uat:\n  fields:\n    delivery_team: \"\"\n  scope:\n    mode: mf_legacy\n",
+			want: "delivery_team",
+		},
+		{
+			name: "mf new mode conflicting delivery team",
+			body: "uat:\n  scope:\n    mode: mf_new\n    delivery_team: [\"MF Legacy\"]\n",
+			want: "delivery_team",
+		},
+		{
+			name: "mf legacy mode conflicting alias",
+			body: "uat:\n  scope:\n    mode: mf_legacy\n    delivery_team_aliases:\n      MF: Other Team\n",
+			want: "MF Legacy",
 		},
 		{
 			name: "display name without account id",
@@ -109,11 +153,6 @@ func TestLoadValidation(t *testing.T) {
 			name: "duplicate normalized alias",
 			body: "uat:\n  scope:\n    delivery_team_aliases:\n      MF: MF Legacy\n      mf: Other Team\n",
 			want: "duplicate",
-		},
-		{
-			name: "only my issues without identifier",
-			body: "uat:\n  scope:\n    user:\n      only_my_issues: true\n",
-			want: "only_my_issues",
 		},
 		{
 			name: "delivery team filter without field",
@@ -184,6 +223,52 @@ func TestLoadNormalizesWhitespace(t *testing.T) {
 	if cfg.UAT.SelectedProjectKey != "MRW" || cfg.UAT.Fields.PlannedUAT != "customfield_10415" ||
 		cfg.UAT.Scope.ProjectKey != "MRW" || len(cfg.UAT.Scope.IssueTypes) != 1 || cfg.UAT.Scope.IssueTypes[0] != "Story" {
 		t.Fatalf("not normalized: %+v", cfg.UAT)
+	}
+}
+
+func TestLoadUATScopeModeNormalization(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{"My Issues", UATScopeModeMyIssues},
+		{" my-issues ", UATScopeModeMyIssues},
+		{"MF New", UATScopeModeMFNew},
+		{"mf-new", UATScopeModeMFNew},
+		{"MF_Legacy", UATScopeModeMFLegacy},
+		{"mf legacy", UATScopeModeMFLegacy},
+	}
+	for _, tc := range tests {
+		t.Run(tc.input, func(t *testing.T) {
+			cfg, err := Load(writeTempConfig(t, "uat:\n  scope:\n    mode: \""+tc.input+"\"\n"))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.UAT.Scope.Mode != tc.want {
+				t.Fatalf("mode = %q, want %q", cfg.UAT.Scope.Mode, tc.want)
+			}
+		})
+	}
+}
+
+func TestLoadTeamModeIgnoresResidualMyIssuesKnobs(t *testing.T) {
+	body := `uat:
+  active_quick_filters: "95"
+  scope:
+    mode: MF-New
+    user:
+      account_id: "12345"
+      only_my_issues: true
+    quick_filters:
+      only_my_issues: "95"
+    delivery_team: ["MF New"]
+`
+	cfg, err := Load(writeTempConfig(t, body))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.UAT.Scope.Mode != UATScopeModeMFNew {
+		t.Fatalf("mode = %q", cfg.UAT.Scope.Mode)
 	}
 }
 

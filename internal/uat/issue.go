@@ -14,33 +14,35 @@ import (
 
 // IssueFieldIDs are the Jira custom field ids configured for UAT extraction.
 type IssueFieldIDs struct {
-	PlannedUAT      string
-	AmendedUAT      string
-	InfoSecStatus   string
-	ActualUAT       string
-	DeliveryTeam    string
-	BusinessFeature string
-	RequestCategory string
-	Product         string
+	PlannedUAT         string
+	AmendedUAT         string
+	InfoSecStatus      string
+	ActualUAT          string
+	InfoSecSignOffDate string
+	DeliveryTeam       string
+	BusinessFeature    string
+	RequestCategory    string
+	Product            string
 }
 
 // IssueDetails is the data extracted from the per-issue AjaxIssueAction
 // response.
 type IssueDetails struct {
-	Key             string
-	Summary         string
-	Status          string
-	IssueType       string
-	AssigneeID      string
-	AssigneeName    string
-	PlannedUAT      string // normalized YYYY-MM-DD when valid, else raw value
-	AmendedUAT      string // normalized YYYY-MM-DD when valid, else raw value
-	ActualUAT       string
-	InfoSecStatus   string
-	DeliveryTeam    string
-	BusinessFeature string
-	RequestCategory string
-	Product         string
+	Key                string
+	Summary            string
+	Status             string
+	IssueType          string
+	AssigneeID         string
+	AssigneeName       string
+	PlannedUAT         string // normalized YYYY-MM-DD when valid, else raw value
+	AmendedUAT         string // normalized YYYY-MM-DD when valid, else raw value
+	ActualUAT          string
+	InfoSecSignOffDate string
+	InfoSecStatus      string
+	DeliveryTeam       string
+	BusinessFeature    string
+	RequestCategory    string
+	Product            string
 }
 
 type issueRaw struct {
@@ -122,6 +124,24 @@ func ParseIssueDetailsWithFields(data []byte, fields IssueFieldIDs) (IssueDetail
 	detailsHTML := panelHTMLByID(raw.Panels.LeftPanels, "details-module")
 	if detailsHTML == "" {
 		detailsHTML = panelHTMLByID(raw.Panels.RightPanels, "details-module")
+	}
+	if field := strings.TrimSpace(fields.InfoSecSignOffDate); field != "" {
+		// The sign-off date may live in either the dates panel or the details
+		// panel depending on the Jira issue screen configuration. Prefer a
+		// valid date from the second panel over an invalid raw value in the first.
+		for _, panelHTML := range []string{datesHTML, detailsHTML} {
+			value := extractScopedDate(panelHTML, field)
+			if value == "" {
+				continue
+			}
+			if _, ok := ParseDate(value); ok {
+				details.InfoSecSignOffDate = value
+				break
+			}
+			if details.InfoSecSignOffDate == "" {
+				details.InfoSecSignOffDate = value
+			}
+		}
 	}
 	if field := strings.TrimSpace(fields.InfoSecStatus); field != "" {
 		details.InfoSecStatus = extractElementText(detailsHTML, field+"-val")

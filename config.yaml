@@ -90,7 +90,7 @@ uat:
   board_endpoint: /rest/greenhopper/1.0/xboard/plan/backlog/data.json
   rapid_view_id: 88
   selected_project_key: MRW
-  active_quick_filters: ""   # raw override; empty = full board
+  active_quick_filters: ""   # raw fallback for my_issues mode; normally leave empty
   issue_limit: 1000
   cache_buster: true
   issue_endpoint: /secure/AjaxIssueAction!default.jspa
@@ -103,29 +103,36 @@ uat:
     amended_uat: customfield_10416
     infosec_status: customfield_10435
     actual_uat: customfield_10420
+    # Jira field id for InfoSec sign-off date (not present in the captured
+    # issue screen; set this when the field exists on your Jira issue screen).
+    infosec_signoff_date: ""
     delivery_team: customfield_10401
     business_feature: customfield_10338
     request_category: customfield_10409
     product: ""              # set if the Product field exists on the issue screen
-  # Which user and which kind of MRW work this report covers.
-  # Empty/false/[] means no extra restriction.
+  # Ticket scope. mode must be one of:
+  #   my_issues  - activeQuickFilters=95 (My Issues quick filter); hidden issues skipped
+  #   mf_new     - Delivery Team = "MF New"
+  #   mf_legacy  - Delivery Team = "MF Legacy" (raw Jira value "MF" aliased below)
+  # Case/space/hyphen variants (e.g. "MF New", "mf-legacy") are accepted.
   scope:
+    mode: my_issues
     user:
       # Jira account/employee id matched against board issue assignee.
       account_id: ""
       display_name: ""
-      # "Only my issues": request the quick filter below and skip hidden issues.
+      # Optional legacy flag; my_issues mode implies only-my-issues behavior.
       only_my_issues: false
     quick_filters:
-      # Opaque Jira quick-filter id used for the only-my-issues board view.
-      only_my_issues: ""
-    # Project / issue-type scope ("kind of MRW").
+      # Opaque Jira quick-filter id used in my_issues mode (ignored in MF modes).
+      only_my_issues: "95"
+    # Project / issue-type narrowing (optional in all modes).
     project_key: ""
     issue_types: []          # names or type ids, e.g. Story or 10001
-    # Delivery-team scope: e.g. MF New or MF Legacy.
-    # Map raw Jira values to friendly labels with delivery_team_aliases.
+    # Additional narrowing in my_issues mode; MF modes set delivery_team from mode.
     delivery_team: []
-    delivery_team_aliases: {} # example: { "MF": "MF Legacy" }
+    delivery_team_aliases:
+      "MF": "MF Legacy"      # captured raw value for MF legacy
     business_feature: []     # e.g. MF
     request_category: []     # e.g. Technical Improvements
     product: []              # e.g. MF-FI (MFFI), if present on MRW issues

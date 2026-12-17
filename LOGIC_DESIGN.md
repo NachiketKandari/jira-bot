@@ -135,7 +135,11 @@ GET /rest/greenhopper/1.0/xboard/plan/backlog/data.json
 ```
 
 - `selected_project_key`, `rapid_view_id`, `issue_limit`, raw `active_quick_filters` and endpoint come from `uat.*`.
-- If `uat.scope.user.only_my_issues: true` and `uat.scope.quick_filters.only_my_issues` is set, that quick-filter id overrides `uat.active_quick_filters` for the request.
+- `uat.scope.mode` selects the scope:
+  - `my_issues` (default): request sends `activeQuickFilters` from `uat.scope.quick_filters.only_my_issues` (default `95`), with raw `uat.active_quick_filters` as fallback; hidden board issues are skipped.
+  - `mf_new`: no quick filter is sent; Delivery Team must be `MF New`.
+  - `mf_legacy`: no quick filter is sent; Delivery Team must be `MF Legacy`, with raw Jira value `MF` mapped by `delivery_team_aliases` (`MF -> MF Legacy`).
+- Residual quick-filter/only-my-issues/user-account settings are ignored when mode is `mf_new` or `mf_legacy`, so switching only `mode` is safe.
 - Board parsing reads `issues[]`, `entityData.statuses` (with `status.name` fallback), `entityData.types` (with `type.name` fallback), `projects[]`, issue `assignee`/`assigneeName`, `typeId`, `projectId`, `hidden`/`done`, and `extraFields`.
 - Extra fields use `id` (or `label` fallback), clean HTML tags/entities from `html`, fall back to `text`, and ignore the `status` entry.
 - Status resolution order: `entityData.statuses[statusId]` -> `extraFields` status entry name/text -> embedded `status.name` -> `Unknown` (warning). Duplicate issue keys are skipped.
@@ -145,25 +149,25 @@ GET /rest/greenhopper/1.0/xboard/plan/backlog/data.json
 
 Statuses are matched by configured names (`uat.statuses.*`):
 
-- `In Development` -> per-issue details fetched.
-- `InfoSec` -> board-only list.
-- `UAT Sign-Off` -> board-only list.
+- `In Development` -> per-issue details fetched; date buckets computed.
+- `InfoSec` -> per-issue details fetched; shown with developer, Actual UAT Date, InfoSec Sign-Off Date.
+- `UAT Sign-Off` -> per-issue details fetched; shown with developer, Actual UAT Date, InfoSec Sign-Off Date.
 - Other statuses are not included in these three sections.
 
 Optional `uat.scope` filters issues. Empty/false/[] dimensions do not restrict:
 
-- **Only-my-issues / quick filter:** when `only_my_issues` or any active quick filter is set, `hidden: true` issues are skipped.
-- **User:** board `assignee` (or details `issue_summary_assignee_<id>` when board value is absent) must equal `scope.user.account_id` case-insensitively.
+- **Mode:** `my_issues` uses the quick filter and skips hidden issues; `mf_new` filters Delivery Team `MF New`; `mf_legacy` filters Delivery Team `MF Legacy` via alias `MF`.
+- **User:** in `my_issues`, board `assignee` (or details `issue_summary_assignee_<id>` when board value is absent) must equal `scope.user.account_id` case-insensitively.
 - **Project:** issue project key (from `projects` or key prefix) must equal `scope.project_key` case-insensitively.
-- **Issue types:** matches issue type name/id. Board values are checked first; for In Development issues with no board type name match (including typeId-only), per-issue details `type-val` can resolve the match.
-- **Delivery team, business feature, request category, product:** board `extraFields` are checked first. If missing on an In Development issue, the per-issue details HTML is checked. Delivery-team raw values may be mapped through `delivery_team_aliases` before matching/report display. Non-In-Development issues without board extra fields cannot satisfy these dimension filters.
-- Invalid/empty scope list entries, alias duplicates, missing required field ids, or misconfigured `display_name`/quick filter fail config validation.
+- **Issue types:** matches issue type name/id. Board values are checked first; for tracked issues with no board type name match (including typeId-only), per-issue details `type-val` can resolve the match.
+- **Delivery team, business feature, request category, product:** board `extraFields` are checked first. If missing on a tracked issue, the per-issue details HTML is checked (all tracked sections are detail-fetched). Delivery-team raw values may be mapped through `delivery_team_aliases` before matching/report display.
+- Invalid/empty scope list entries, unknown mode, mode/field conflicts, alias duplicates, missing required field ids, or misconfigured `display_name` fail config validation.
 
 The dashboard header displays active scope components (`Scope: ...`).
 
 ## B3. Per-issue details extraction
 
-Only In-Development issues make `GET /secure/AjaxIssueAction!default.jspa?issueKey=<key>&decorator=none&prefetch=false&shouldUpdateCurrentProject=true&loadFields=false&_=<millis>`.
+All tracked issues (In Development, InfoSec, UAT Sign-Off) make `GET /secure/AjaxIssueAction!default.jspa?issueKey=<key>&decorator=none&prefetch=false&shouldUpdateCurrentProject=true&loadFields=false&_=<millis>`.
 
 - **Dates panel** (`datesmodule` in right or left panels): for each configured field id, locate element `id="<field>-val"` and extract only within that element (must stop at its matching close tag).
   1. Prefer `<time datetime="...">` on the field element (if itself `<time>`) or nested `<time>` tags.
@@ -171,6 +175,7 @@ Only In-Development issues make `GET /secure/AjaxIssueAction!default.jspa?issueK
   3. Fall back to normalized visible text (tags stripped, entities decoded).
   - Ignore `data-title`, `data-datetime`, `data-id`, longer field ids, and siblings.
   - Accept ISO dates/date-time prefixes (`2026-09-28`, `2026-09-21T13:23:15+0530`), `DD/Mon/YY` (`28/Sep/26`), day-first `DD/MM/YYYY` (`22/06/2026` -> 2026-06-22), with optional time suffix (`21/Sep/26 1:23 PM`). Invalid dates remain raw and produce report notes.
+- **InfoSec Sign-Off Date** (optional `uat.fields.infosec_signoff_date`): checked in both dates and details panels; empty config/field yields empty value displayed as `—`.
 - **Details panel** (`details-module`): extract inner text for InfoSec status, Delivery Team, Business Feature, Request Category, optional Product, and issue type (`type-val`).
 - **People panel** (`peoplemodule`): assignee id from boundary-safe `id="issue_summary_assignee_<id>"` and assignee display text from `assignee-val`.
 
@@ -193,16 +198,17 @@ Only In-Development issues make `GET /secure/AjaxIssueAction!default.jspa?issueK
   - fetch/parse failures -> `Fetch Failed`;
   - invalid raw planned/amended dates add notes (e.g. invalid amended date fell back to planned).
 - Sorting: date sections by effective date then numeric-aware key (`MRW-99` before `MRW-100`); no-date and failed sections by key.
-- `InfoSec` and `UAT Sign-Off` sections use board data only; no per-issue calls.
+- `InfoSec` and `UAT Sign-Off` rows preserve board order, show Actual UAT Date and InfoSec Sign-Off Date, and never enter In-Development date buckets.
+- Failed per-issue fetches from any tracked section go to `Fetch Failed` (and are excluded from that section's rows).
 
 ## B5. Dashboard output
 
-Self-contained HTML file written atomically to `uat.output_path` (or `-output`). Sections:
+Self-contained HTML file (inline CSS and inline JS, no external assets) written atomically to `uat.output_path` (or `-output`). The header includes a Developer filter (per-assignee checkboxes + Select all / Clear all) that filters all table rows live, updates summary card counts, and shows a "No issues match selected developers" row for emptied tables. Sections:
 
 1. Header: title, generated timestamp, today, lookahead window, scope label, warnings.
 2. Summary cards: In Development, UAT Miss, Due Today, UAT Window, No UAT Date, InfoSec, UAT Sign-Off, Fetch Failed.
-3. UAT Miss, Due Today, UAT Window, No UAT Date issue tables (Key, Summary, Status, Planned UAT, Amended UAT, Actual UAT, Effective UAT with source badge/notes, Delta, Jira link).
-4. InfoSec and UAT Sign-Off board tables.
-5. In Development — Fetch Failed table.
+3. UAT Miss, Due Today, UAT Window, No UAT Date issue tables (Key linked to Jira, Summary, Developer, Status, Planned UAT, Amended UAT, Actual UAT, Effective UAT with source badge/notes, Delta). There is no separate "Open in Jira" column.
+4. InfoSec and UAT Sign-Off tables (Key linked to Jira, Summary, Developer, Status, Actual UAT, InfoSec Sign-Off Date).
+5. Fetch Failed table (Key linked to Jira, Summary, Error).
 
 All Jira-derived strings are escaped via `html/template`. The CLI prints the output path and summary counts; exit code 0 on success (even with zero issues), 1 on config/fetch/parse/write error.

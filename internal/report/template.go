@@ -47,6 +47,17 @@ header.page-header {
 h1 { margin: 0 0 8px; font-size: 24px; font-weight: 700; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); font-size: 13px; }
 .meta strong { color: var(--text); font-weight: 600; }
+.assignee-filter { margin-top: 14px; }
+.assignee-filter details { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; background: #fbfcfd; }
+.assignee-filter summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.assignee-options { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+.assignee-option { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer; color: var(--text); }
+.assignee-count { color: var(--muted); font-size: 12px; }
+.assignee-actions { margin-top: 10px; display: flex; gap: 8px; }
+.assignee-actions button { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+tr[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.print-only { display: none; }
 .warnings {
   margin-top: 16px;
   padding: 12px 16px;
@@ -128,6 +139,8 @@ a:hover { text-decoration: underline; }
 footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: center; }
 @media print {
   body { background: #fff; padding: 0; font-size: 11px; }
+  .assignee-filter { display: none; }
+  .print-only { display: inline; }
   main { max-width: none; }
   header.page-header, section.report-section, .card { border-color: #999; break-inside: avoid; }
   section.report-section { break-inside: auto; }
@@ -139,6 +152,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 </head>
 <body>
 <main>
+{{$assignees := assigneeOptions .}}
 <header class="page-header">
   <h1>{{.Title}}</h1>
   <div class="meta">
@@ -146,7 +160,24 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     <span>Today: <strong>{{.Today}}</strong></span>
     <span>Lookahead window: <strong>{{.WindowLabel}}</strong></span>
     {{if .ScopeLabel}}<span>Scope: <strong>{{.ScopeLabel}}</strong></span>{{end}}
+    {{if $assignees}}<span class="print-only">Developer filter: <strong id="assignee-print-label">All</strong></span>{{end}}
   </div>
+  {{if $assignees}}
+  <div class="assignee-filter" id="assignee-filter" role="group" aria-label="Filter by developer" hidden>
+    <details>
+      <summary>Developer filter: <strong id="assignee-filter-label" aria-live="polite">All</strong></summary>
+      <div class="assignee-options">
+        {{range $assignees}}
+        <label class="assignee-option"><input type="checkbox" class="assignee-checkbox" value="{{.Value}}" checked> <span>{{.Label}}</span> <span class="assignee-count">({{.Count}})</span></label>
+        {{end}}
+      </div>
+      <div class="assignee-actions">
+        <button type="button" id="assignee-select-all">Select all</button>
+        <button type="button" id="assignee-select-none">Clear all</button>
+      </div>
+    </details>
+  </div>
+  {{end}}
   {{if .Warnings}}
   <div class="warnings" role="alert">
     <strong>Warnings</strong>
@@ -158,13 +189,13 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 </header>
 
 <div class="cards" aria-label="Summary counts">
-  <div class="card miss"><div class="label">UAT Miss</div><div class="count">{{.Counts.UATMiss}}</div></div>
-  <div class="card today"><div class="label">Going to be UAT miss - Due Today</div><div class="count">{{.Counts.DueToday}}</div></div>
-  <div class="card window"><div class="label">UAT Window (tomorrow / weekend + Monday)</div><div class="count">{{.Counts.UATWindow}}</div></div>
-  <div class="card nodate"><div class="label">No UAT Date</div><div class="count">{{.Counts.NoUATDate}}</div></div>
-  <div class="card infosec"><div class="label">InfoSec</div><div class="count">{{.Counts.InfoSec}}</div></div>
-  <div class="card signoff"><div class="label">UAT Sign-Off</div><div class="count">{{.Counts.UATSignOff}}</div></div>
-  <div class="card failed"><div class="label">Fetch Failed</div><div class="count">{{.Counts.FetchFailed}}</div></div>
+  <div class="card miss"><div class="label">UAT Miss</div><div class="count" data-count-section="uat-miss">{{.Counts.UATMiss}}</div></div>
+  <div class="card today"><div class="label">Going to be UAT miss - Due Today</div><div class="count" data-count-section="due-today">{{.Counts.DueToday}}</div></div>
+  <div class="card window"><div class="label">UAT Window (tomorrow / weekend + Monday)</div><div class="count" data-count-section="uat-window">{{.Counts.UATWindow}}</div></div>
+  <div class="card nodate"><div class="label">No UAT Date</div><div class="count" data-count-section="no-uat-date">{{.Counts.NoUATDate}}</div></div>
+  <div class="card infosec"><div class="label">InfoSec</div><div class="count" data-count-section="infosec">{{.Counts.InfoSec}}</div></div>
+  <div class="card signoff"><div class="label">UAT Sign-Off</div><div class="count" data-count-section="uat-sign-off">{{.Counts.UATSignOff}}</div></div>
+  <div class="card failed"><div class="label">Fetch Failed</div><div class="count" data-count-section="fetch-failed">{{.Counts.FetchFailed}}</div></div>
 </div>
 
 <section class="report-section" id="uat-miss">
@@ -193,32 +224,111 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 
 <section class="report-section" id="infosec">
   <h2>InfoSec — Sign-off Required</h2>
-  <p class="section-note">Board data only; no per-issue fetch was performed for these issues. Dates: Not checked per issue.</p>
+  <p class="section-note">Per-issue details fetched for Actual UAT Date, InfoSec Sign-Off Date and Developer.</p>
   {{template "boardTable" .InfoSec}}
 </section>
 
 <section class="report-section" id="uat-sign-off">
   <h2>UAT Sign-Off</h2>
-  <p class="section-note">Board data only; no per-issue fetch was performed for these issues. Dates: Not checked per issue.</p>
+  <p class="section-note">Per-issue details fetched for Actual UAT Date, InfoSec Sign-Off Date and Developer.</p>
   {{template "boardTable" .UATSignOff}}
 </section>
 
 {{if .FetchFailed}}
 <section class="report-section" id="fetch-failed">
-  <h2>In Development — Fetch Failed</h2>
-  <p class="section-note">Per-issue details could not be fetched or parsed for these In Development issues.</p>
+  <h2>Fetch Failed</h2>
+  <p class="section-note">Per-issue details could not be fetched or parsed for these issues.</p>
   {{template "failureTable" (failureData $.BaseURL .FetchFailed)}}
 </section>
 {{else}}
 <section class="report-section" id="fetch-failed">
-  <h2>In Development — Fetch Failed</h2>
-  <p class="section-note">Per-issue details were fetched and parsed for all In Development issues.</p>
+  <h2>Fetch Failed</h2>
+  <p class="section-note">Per-issue details were fetched and parsed for all tracked issues.</p>
   {{template "failureTable" (failureData $.BaseURL .FetchFailed)}}
 </section>
 {{end}}
 
 <footer>{{.Title}} — generated automatically from Jira board data.</footer>
 </main>
+{{if $assignees}}
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.assignee-checkbox'));
+  if (!boxes.length) return;
+  var filter = document.getElementById('assignee-filter');
+  if (filter) filter.hidden = false;
+  var rows = Array.prototype.slice.call(document.querySelectorAll('tr[data-assignee]'));
+  var label = document.getElementById('assignee-filter-label');
+  var printLabel = document.getElementById('assignee-print-label');
+  var selectAll = document.getElementById('assignee-select-all');
+  var selectNone = document.getElementById('assignee-select-none');
+
+  function applyFilter() {
+    var selected = Object.create(null);
+    var selectedCount = 0;
+    boxes.forEach(function (box) {
+      if (box.checked) {
+        selected[box.value] = true;
+        selectedCount++;
+      }
+    });
+    var labelText = 'All';
+    if (selectedCount === 0) {
+      labelText = 'None';
+    } else if (selectedCount !== boxes.length) {
+      labelText = selectedCount + ' of ' + boxes.length + ' selected';
+    }
+    if (label) label.textContent = labelText;
+    if (printLabel) printLabel.textContent = labelText;
+    rows.forEach(function (row) {
+      row.hidden = !selected[row.getAttribute('data-assignee')];
+    });
+    document.querySelectorAll('[data-count-section]').forEach(function (el) {
+      var section = document.getElementById(el.getAttribute('data-count-section'));
+      var visible = section ? section.querySelectorAll('tr[data-assignee]:not([hidden])').length : 0;
+      el.textContent = String(visible);
+    });
+    document.querySelectorAll('table').forEach(function (table) {
+      var tbody = table.querySelector('tbody');
+      if (!tbody) return;
+      var dataRows = tbody.querySelectorAll('tr[data-assignee]');
+      if (!dataRows.length) return;
+      var visible = tbody.querySelectorAll('tr[data-assignee]:not([hidden])').length;
+      var empty = tbody.querySelector('tr.filter-empty');
+      if (visible === 0) {
+        if (!empty) {
+          empty = document.createElement('tr');
+          empty.className = 'filter-empty';
+          var td = document.createElement('td');
+          td.className = 'empty';
+          td.colSpan = table.querySelectorAll('thead th').length;
+          td.textContent = 'No issues match selected developers';
+          empty.appendChild(td);
+          tbody.appendChild(empty);
+        }
+      } else if (empty) {
+        empty.remove();
+      }
+    });
+  }
+
+  boxes.forEach(function (box) { box.addEventListener('change', applyFilter); });
+  if (selectAll) {
+    selectAll.addEventListener('click', function () {
+      boxes.forEach(function (box) { box.checked = true; });
+      applyFilter();
+    });
+  }
+  if (selectNone) {
+    selectNone.addEventListener('click', function () {
+      boxes.forEach(function (box) { box.checked = false; });
+      applyFilter();
+    });
+  }
+  applyFilter();
+})();
+</script>
+{{end}}
 </body>
 </html>
 {{define "issueTable"}}
@@ -228,21 +338,22 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     <tr>
       <th scope="col">Key</th>
       <th scope="col">Summary</th>
+      <th scope="col">Developer</th>
       <th scope="col">Status</th>
       <th scope="col">Planned UAT</th>
       <th scope="col">Amended UAT</th>
-      <th scope="col">Actual UAT</th>
+      <th scope="col">Actual UAT Date</th>
       <th scope="col">Effective UAT</th>
       <th scope="col">Delta</th>
-      <th scope="col">Jira</th>
     </tr>
   </thead>
   <tbody>
     {{if .}}
     {{range .}}
-    <tr>
+    <tr data-assignee="{{developerName .AssigneeName .Assignee}}">
       <td class="key"><a href="{{.JiraURL}}" target="_blank" rel="noopener noreferrer">{{.Key}}</a></td>
       <td class="summary">{{if .Summary}}{{.Summary}}{{else}}—{{end}}</td>
+      <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
       <td>{{.Status}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>
       <td class="date">{{orDash .AmendedUAT}}</td>
@@ -252,7 +363,6 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
         {{if .Notes}}<div class="notes">{{range .Notes}}<span class="note-item">{{.}}</span>{{end}}</div>{{end}}
       </td>
       <td class="delta{{if lt .DeltaDays 0}} overdue{{else if eq .DeltaDays 0}} due-today{{end}}">{{if .HasEffective}}{{deltaText .}}{{else}}—{{end}}</td>
-      <td><a href="{{.JiraURL}}" target="_blank" rel="noopener noreferrer">Open in Jira</a></td>
     </tr>
     {{end}}
     {{else}}
@@ -269,22 +379,26 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     <tr>
       <th scope="col">Key</th>
       <th scope="col">Summary</th>
+      <th scope="col">Developer</th>
       <th scope="col">Status</th>
-      <th scope="col">Jira</th>
+      <th scope="col">Actual UAT Date</th>
+      <th scope="col">InfoSec Sign-Off Date</th>
     </tr>
   </thead>
   <tbody>
     {{if .}}
     {{range .}}
-    <tr>
+    <tr data-assignee="{{developerName .AssigneeName .Assignee}}">
       <td class="key"><a href="{{.JiraURL}}" target="_blank" rel="noopener noreferrer">{{.Key}}</a></td>
       <td class="summary">{{summaryLabel .Summary}}</td>
+      <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
       <td>{{.Status}}</td>
-      <td><a href="{{.JiraURL}}" target="_blank" rel="noopener noreferrer">Open in Jira</a></td>
+      <td class="date">{{orDash .ActualUAT}}</td>
+      <td class="date">{{orDash .InfoSecSignOffDate}}</td>
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="4">None</td></tr>
+    <tr><td class="empty" colspan="6">None</td></tr>
     {{end}}
   </tbody>
 </table>
@@ -297,18 +411,18 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     <tr>
       <th scope="col">Key</th>
       <th scope="col">Summary</th>
+      <th scope="col">Developer</th>
       <th scope="col">Error</th>
-      <th scope="col">Jira</th>
     </tr>
   </thead>
   <tbody>
     {{if .Failures}}
     {{range .Failures}}
-    <tr>
+    <tr data-assignee="{{developerName .AssigneeName .Assignee}}">
       <td class="key"><a href="{{jiraLink $.BaseURL .Key}}" target="_blank" rel="noopener noreferrer">{{.Key}}</a></td>
       <td class="summary">{{if .Summary}}{{.Summary}}{{else}}—{{end}}</td>
+      <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
       <td>{{.Error}}</td>
-      <td><a href="{{jiraLink $.BaseURL .Key}}" target="_blank" rel="noopener noreferrer">Open in Jira</a></td>
     </tr>
     {{end}}
     {{else}}
