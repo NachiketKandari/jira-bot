@@ -133,6 +133,11 @@ func TestLoadValidation(t *testing.T) {
 			want: "predecessor_product",
 		},
 		{
+			name: "explicit ordered list conflicts with predecessor product",
+			body: "ccb:\n  mode: ordered_list\n  predecessor_product: Alpha\n  ordered_products: [Alpha, MF-FI]\n  target_product: MF-FI\n",
+			want: "predecessor_product",
+		},
+		{
 			name: "empty scope mode",
 			body: "uat:\n  scope:\n    mode: \"\"\n",
 			want: "mode",
@@ -164,7 +169,7 @@ func TestLoadValidation(t *testing.T) {
 		},
 		{
 			name: "display name without account id",
-			body: "uat:\n  scope:\n    user:\n      display_name: Test User\n",
+			body: "uat:\n  scope:\n    mode: my_issues\n    user:\n      display_name: Test User\n",
 			want: "display_name",
 		},
 		{
@@ -246,6 +251,42 @@ func TestLoadNormalizesWhitespace(t *testing.T) {
 	if cfg.UAT.SelectedProjectKey != "MRW" || cfg.UAT.Fields.PlannedUAT != "customfield_10415" ||
 		cfg.UAT.Scope.ProjectKey != "MRW" || len(cfg.UAT.Scope.IssueTypes) != 1 || cfg.UAT.Scope.IssueTypes[0] != "Story" {
 		t.Fatalf("not normalized: %+v", cfg.UAT)
+	}
+}
+
+func TestLoadManagerIgnoresResidualMyIssuesUserSettings(t *testing.T) {
+	body := `uat:
+  scope:
+    mode: manager
+    user:
+      display_name: Test User
+      only_my_issues: true
+      account_id: ""
+    quick_filters:
+      only_my_issues: ""
+`
+	cfg, err := Load(writeTempConfig(t, body))
+	if err != nil {
+		t.Fatalf("manager mode should ignore residual user settings: %v", err)
+	}
+	if cfg.UAT.Scope.Mode != UATScopeModeManager {
+		t.Fatalf("mode = %q", cfg.UAT.Scope.Mode)
+	}
+}
+
+func TestValidateNormalizesCCBModeDirectly(t *testing.T) {
+	cfg := Default()
+	if cfg.CCB.Mode != "" {
+		t.Fatalf("default raw ccb mode = %q, want empty sentinel", cfg.CCB.Mode)
+	}
+	cfg.CCB.Mode = "Previous"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("direct Validate should normalize alias: %v", err)
+	}
+	cfg.CCB.Mode = "ordered-list"
+	cfg.CCB.PredecessorProduct = "Product A"
+	if err := cfg.Validate(); err == nil || !contains(err.Error(), "predecessor_product") {
+		t.Fatalf("explicit ordered list with predecessor_product error = %v", err)
 	}
 }
 

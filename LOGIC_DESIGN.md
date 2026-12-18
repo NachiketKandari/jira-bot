@@ -55,7 +55,7 @@ Normalized model: `Dashboard{Title, TotalRows, Products map[normalizedKey]Produc
   - `total` -> `Total`
   - `approved_plus_submitted` -> `Approved + Submitted`
   `remaining` = sum of that metric for all products strictly before `target_product` in `ordered_products`.
-- **`predecessor`:** only the watched product contributes. The watched product is `ccb.predecessor_product` when set (must appear before `target_product`), otherwise the product immediately before `target_product` in `ordered_products`. `remaining` = that product's configured metric (default `Submitted`). This is the queue-watch mode: keep polling the team ahead of you (for example OAO) until its submitted count reaches zero/near-zero, then notify.
+- **`predecessor`:** only the watched product contributes. The watched product is `ccb.predecessor_product` when set (must appear before `target_product`), otherwise the product immediately before `target_product` in `ordered_products`. `remaining` = that product's configured metric (default `Submitted`). This is the queue-watch mode: keep polling the team ahead of you (for example OAO) until its submitted count reaches zero/near-zero, then notify. Omitting `ccb.mode` while setting `ccb.predecessor_product` implies `predecessor`; explicit `ordered_list` + `predecessor_product` is rejected.
 - Products after the target do not contribute. The target product itself does not contribute to `remaining` in either mode.
 - `at_target = (remaining == 0)`. A predecessor-mode mail names the watched product and mode.
 - A configured product missing from the dashboard is marked `Present=false`, contributes 0, and adds a warning; its hash entry still participates in snapshot ordering. (A missing predecessor row can mean the product drained to zero in the gadget, or a naming/filter mismatch; the warning is included in the notification.)
@@ -164,7 +164,7 @@ Optional `uat.scope` filters issues. Empty/false/[] dimensions do not restrict:
 - **Project:** issue project key (from `projects` or key prefix) must equal `scope.project_key` case-insensitively.
 - **Issue types:** matches issue type name/id. Board values are checked first; for scoped issues with no board type name match (including typeId-only), per-issue details `type-val` can resolve the match.
 - **Delivery team, business feature, request category, product:** board `extraFields` are checked first. If missing, the per-issue details HTML is checked (all scoped issues are detail-fetched). Delivery-team raw values may be mapped through `delivery_team_aliases` before matching/report display. Multiple `delivery_team` values combine with OR, so a manager can select e.g. `[MF New, MF Legacy]`.
-- Invalid/empty scope list entries, unknown mode, mode/field conflicts, alias duplicates, missing required field ids, or misconfigured `display_name` fail config validation.
+- Invalid/empty scope list entries, unknown mode, mode/field conflicts, alias duplicates, missing required field ids, or misconfigured `display_name` in `my_issues` mode fail config validation. Manager/MF modes ignore residual user scope settings at both validation and runtime.
 
 The dashboard header displays active scope components (`Scope: ...`).
 
@@ -203,12 +203,12 @@ All scoped issues make `GET /secure/AjaxIssueAction!default.jspa?issueKey=<key>&
   - invalid raw planned/amended dates add notes (e.g. invalid amended date fell back to planned).
 - Sorting: date sections by effective date then numeric-aware key (`MRW-99` before `MRW-100`); no-date and failed sections by key.
 - `InfoSec` and `UAT Sign-Off` rows preserve board order, show full dates/InfoSec fields, and never enter In-Development date buckets.
-- Failed per-issue fetches from any scoped status go to `Fetch Failed` (and are excluded from their risk section's rows); failed rows still appear in `All Scoped Issues` with board data and failure notes.
+- Failed per-issue fetches from any scoped status go to `Fetch Failed` (and are excluded from their risk section's rows); board-verified failures still appear in `All Scoped Issues` with board data and failure notes, while failures whose scope could only be checked via details are excluded from scoped totals/breakdowns.
 - Status and delivery-team breakdown counts are derived from all scoped issues.
 
 ## B5. Dashboard output
 
-Self-contained HTML file (inline CSS and inline JS, no external assets) written atomically to `uat.output_path` (or `-output`). The header includes an interactive filter panel (Developer, Delivery Team, Status, Issue Type, Priority, Business Feature, Request Category, Product + search, with per-group checkboxes, counts, Select all/Clear all) that filters all table rows live, updates breakdown/summary-card counts, preserves filter state in print view, and shows a "No issues match selected filters" row for emptied tables. Sections:
+Self-contained HTML file (inline CSS and inline JS, no external assets) written atomically to `uat.output_path` (or `-output`). The header includes an interactive filter panel (Developer, Delivery Team, Status, Issue Type, Priority, Business Feature, Request Category, Product + search, with per-group checkboxes, counts, Select all/Clear all) that filters all table rows live using each row's full `data-search` fields, updates breakdown/summary-card counts (including In Development), preserves filter state in print view, and shows a "No issues match selected filters" row for emptied tables. Dimensions unset on every issue are omitted. Sections:
 
 1. Header: title, generated timestamp, today, lookahead window, scope label, filters, warnings.
 2. Summary cards: All Scoped Issues, In Development, UAT Miss, Due Today, UAT Window, Future UAT, No UAT Date, InfoSec, UAT Sign-Off, Fetch Failed.

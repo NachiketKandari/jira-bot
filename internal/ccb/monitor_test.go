@@ -346,6 +346,93 @@ func TestMonitorModeChangeResetsNotificationDedupe(t *testing.T) {
 	}
 }
 
+func TestMonitorWatchProductChangeResetsNotificationDedupe(t *testing.T) {
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	base := time.Date(2026, 12, 16, 11, 40, 0, 0, time.FixedZone("IST", 5*3600+1800))
+	if err := saveState(statePath, State{
+		CycleDate:       "2026-12-16",
+		NotificationKey: "predecessor|Alpha",
+		Notified:        map[int]time.Time{3: base.Add(-time.Hour)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	policy := monitorPolicy()
+	policy.Mode = "predecessor"
+	policy.OrderedProducts = []string{"Alpha", "Gamma", "MF-FI"}
+	policy.TargetProduct = "MF-FI"
+	policy.PredecessorProduct = "Gamma"
+	notifier := &fakeNotifier{}
+	m := &Monitor{
+		Policy: policy,
+		Source: &fakeSource{fn: func(call int, ctx context.Context) ([]byte, error) {
+			return dashboardBytes(
+				testProduct{Name: "Alpha", Submitted: 9, Total: 9},
+				testProduct{Name: "Gamma", Submitted: 3, Total: 3},
+				testProduct{Name: "MF-FI", Submitted: 0, Total: 0},
+			), nil
+		}},
+		Notifier: notifier, Clock: &fakeClock{now: base}, StatePath: statePath, Once: true,
+	}
+	if err := m.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(notifier.msgs) != 1 {
+		t.Fatalf("watch product change should re-arm dedupe and notify; messages=%d", len(notifier.msgs))
+	}
+	st, err := loadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.NotificationKey != "predecessor|Gamma" {
+		t.Errorf("NotificationKey = %q, want predecessor|Gamma", st.NotificationKey)
+	}
+}
+
+func TestMonitorLegacyStateModeMigration(t *testing.T) {
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	base := time.Date(2026, 12, 16, 11, 40, 0, 0, time.FixedZone("IST", 5*3600+1800))
+	// Old state without notification_key is treated as ordered_list: same key preserves dedupe.
+	if err := saveState(statePath, State{
+		CycleDate: "2026-12-16",
+		Notified:  map[int]time.Time{3: base.Add(-time.Hour)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	notifier := &fakeNotifier{}
+	m := &Monitor{
+		Policy:   monitorPolicy(),
+		Source:   &fakeSource{fn: func(call int, ctx context.Context) ([]byte, error) { return threeAway(), nil }},
+		Notifier: notifier, Clock: &fakeClock{now: base}, StatePath: statePath, Once: true,
+	}
+	if err := m.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(notifier.msgs) != 0 {
+		t.Fatalf("legacy ordered_list state should preserve dedupe; messages=%+v", notifier.msgs)
+	}
+	// Switching that legacy state to predecessor resets dedupe and notifies.
+	if err := saveState(statePath, State{
+		CycleDate: "2026-12-16",
+		Notified:  map[int]time.Time{3: base.Add(-time.Hour)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	policy := monitorPolicy()
+	policy.Mode = "predecessor"
+	policy.OrderedProducts = []string{"Alpha", "Gamma", "MF-FI"}
+	policy.TargetProduct = "MF-FI"
+	policy.PredecessorProduct = "Gamma"
+	m.Policy = policy
+	if err := m.Run(context.Background()); err != nil {
+		t.Fatalf("Run predecessor: %v", err)
+	}
+	if len(notifier.msgs) != 1 {
+		t.Fatalf("legacy state migrating to predecessor should notify; messages=%d", len(notifier.msgs))
+	}
+}
+
 func TestMonitorPredecessorModeNotification(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Date(2026, 12, 16, 11, 40, 0, 0, time.FixedZone("IST", 5*3600+1800))

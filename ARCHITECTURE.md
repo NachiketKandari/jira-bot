@@ -72,10 +72,10 @@
 - `Validate()` checks:
   - valid IANA timezone and absolute `http(s)` `jira.base_url`; positive timeouts and valid backoff durations;
   - `ccb.filter_id` is `filter-<positive integer>`; `ccb.y_stat_type` is `customfield_<positive integer>`; non-empty `x_stat_type`;
-  - `ccb.mode` is `ordered_list` or `predecessor` (case/space/hyphen variants normalized); `ccb.ordered_products` non-empty, no normalized duplicates, contains `ccb.target_product`; predecessor mode requires an eligible product ahead of the target (explicit `ccb.predecessor_product` must appear before target in the list); valid metric (`submitted`, `total`, `approved_plus_submitted`); non-empty non-negative thresholds; non-empty poll schedule with intervals >= `min_interval`;
+  - `ccb.mode` is `ordered_list` or `predecessor` (case/space/hyphen variants normalized); omitting mode with `predecessor_product` implies predecessor; explicit `ordered_list` with `predecessor_product` is rejected; `ccb.ordered_products` non-empty, no normalized duplicates, contains `ccb.target_product`; predecessor mode requires an eligible product ahead of the target (explicit `ccb.predecessor_product` must appear before target in the list); valid metric (`submitted`, `total`, `approved_plus_submitted`); non-empty non-negative thresholds; non-empty poll schedule with intervals >= `min_interval`;
   - UAT endpoints/project key/status names/output path present; positive `rapid_view_id`/`issue_limit`; `fetch_concurrency` 1..32;
   - required UAT field ids (`planned_uat`, `amended_uat`, `infosec_status`) and any configured optional field ids are `customfield_<positive integer>`;
-  - `uat.scope.mode` is one of `manager`, `my_issues`, `mf_new`, `mf_legacy` (case/space/hyphen variants normalized); `my_issues` requires `scope.quick_filters.only_my_issues`, `scope.user.account_id` or raw `active_quick_filters`; `mf_new`/`mf_legacy` require `uat.fields.delivery_team` and reject conflicting `scope.delivery_team` or `MF` alias labels; `scope.user.display_name` requires `account_id`;
+  - `uat.scope.mode` is one of `manager`, `my_issues`, `mf_new`, `mf_legacy` (case/space/hyphen variants normalized); `my_issues` requires `scope.quick_filters.only_my_issues`, `scope.user.account_id` or raw `active_quick_filters`, and requires `account_id` when `user.display_name` is set; `mf_new`/`mf_legacy` require `uat.fields.delivery_team` and reject conflicting `scope.delivery_team` or `MF` alias labels; manager/MF modes ignore residual user scope during validation and runtime;
   - scope list entries are non-empty; delivery-team alias keys/values are non-empty and unique after case/whitespace normalization; dimension filters require their corresponding UAT field id;
   - mail timeout positive and retries >= 0.
 
@@ -105,7 +105,7 @@
 | `ccb.sort_direction` / `sort_by` / `number_to_show` | `desc` / `total` / `50` | Gadget query parameters. |
 | `ccb.cache_buster` | `true` | Append `_=<epoch millis>`. |
 | `ccb.mode` | `ordered_list` | `ordered_list` sums all products ahead of target; `predecessor` watches only the immediate product ahead (or `predecessor_product`). |
-| `ccb.predecessor_product` | `""` | Optional explicit product for predecessor mode; must appear before target in `ordered_products`; empty uses the immediate predecessor. |
+| `ccb.predecessor_product` | `""` | Optional explicit product for predecessor mode; must appear before target in `ordered_products`; empty uses the immediate predecessor. Setting it while omitting `ccb.mode` implies `predecessor`; combining it with explicit `ordered_list` is rejected. |
 | `ccb.ordered_products` | `Product A`, `Product B`, `Target Product` | Configured approval order, earliest first; edit for the environment. |
 | `ccb.target_product` | `Target Product` | Target product in `ordered_products`. |
 | `ccb.product_aliases` | `{}` | Optional map raw dashboard product label -> configured product name. |
@@ -236,7 +236,7 @@ All scoped issues (across every workflow status) are fetched via `AjaxIssueActio
   - Supported date forms: ISO `YYYY-MM-DD` and ISO date-time prefix, `DD/Mon/YY` (`28/Sep/26`), day-first `DD/MM/YYYY` (`22/06/2026` -> 22 June), optionally followed by a time suffix (`21/Sep/26 1:23 PM`). Invalid calendar dates are preserved as raw values and surfaced in report notes.
 - Details panel: `leftPanels` (or right fallback) `id="details-module"` HTML, scoped elements for InfoSec status, Delivery Team, Business Feature, Request Category, optional Product, `type-val` and `priority-val`.
 - People panel: `peoplemodule` HTML; `assignee-val` for name and boundary-safe `id="issue_summary_assignee_<id>"` for assignee id.
-- Board `priorityId`/priorities and `estimateStatistic` supply Priority/Story Points when the board has them; details `priority-val` is the fallback.
+- Details `priority-val` is preferred for Priority; board `priorityId`/`priorities` is the fallback; board `estimateStatistic` supplies Story Points.
 
 ### 6.4 Dates, sections and sorting
 
@@ -250,13 +250,13 @@ All scoped issues (across every workflow status) are fetched via `AjaxIssueActio
   - `No UAT Date`: no valid planned/amended date;
   - per-issue fetch/parse failures go to `Fetch Failed`.
 - `InfoSec` and `UAT Sign-Off` rows are enriched from per-issue details with developer/assignee, team, priority, all UAT dates, InfoSec status and optional InfoSec Sign-Off Date; they preserve board order and never enter the In-Development date buckets.
-- Failed details fetches for all scoped issues go to `Fetch Failed`; failure rows still appear in `AllIssues` with available board data, and In-Development failure counting semantics remain unchanged.
+- Failed details fetches for all scoped issues go to `Fetch Failed`; failure rows still appear in `AllIssues` with available board data when scope was already verified from the board, while failures whose scope could only be checked via details stay in `Fetch Failed` only and are excluded from scoped totals/breakdowns. In-Development failure counting semantics remain unchanged for board-verified issues.
 - All scoped issues (including other workflow statuses and failures) appear in `AllIssues`; status and delivery-team breakdown tables and summary cards are derived from it.
 - Issue keys sort with numeric suffix ordering (`MRW-99` before `MRW-100`); date sections sort by effective date then key.
 
 ### 6.5 HTML report
 
-- Self-contained inline CSS and inline JS (no external assets). The header includes an interactive filter panel for Developer, Delivery Team, Status, Issue Type, Priority, Business Feature, Request Category, Product and free-text search; each dimension has checkboxes with counts and Select all/Clear all. Filters hide rows across all tables, update manager breakdown counts and summary cards live, preserve filter state in print view, and show a "No issues match selected filters" row for emptied tables.
+- Self-contained inline CSS and inline JS (no external assets). The header includes an interactive filter panel for Developer, Delivery Team, Status, Issue Type, Priority, Business Feature, Request Category, Product and free-text search; each dimension has checkboxes with counts and Select all/Clear all. Filters hide rows across all tables, update manager breakdown counts and all summary cards (including In Development) live, preserve filter state in print view, and show a "No issues match selected filters" row for emptied tables. Search uses each row's full `data-search` field set so duplicated rows in risk tables match identically to All Scoped Issues; dimensions unset on every issue are omitted.
 - Sections: All Scoped Issues, Manager Breakdown (status + delivery team), UAT Miss, Due Today, UAT Window, Future UAT, No UAT Date, InfoSec, UAT Sign-Off, Fetch Failed, plus summary cards and warnings.
 - All Jira-derived values (summaries, notes, scope label, errors) render through `html/template` auto-escaping; links use `target="_blank" rel="noopener noreferrer"`.
 - All Scoped Issues shows Key (linked to Jira), Summary, Status, Developer, Issue Type, Priority, Story Points, Delivery Team, Epic, Planned UAT, Amended UAT, Actual UAT, Effective UAT (source badge and notes), Delta, InfoSec Status, InfoSec Sign-Off Date, Request Category, Business Feature, Product. There is no separate "Open in Jira" column.

@@ -33,6 +33,8 @@ ccb:
   #   ordered_list - sum the metric across every product ahead of target_product
   #   predecessor  - watch only the product immediately before target_product,
   #                  or ccb.predecessor_product when explicitly configured
+  # Omitting mode while setting predecessor_product implies predecessor mode;
+  # combining explicit ordered_list with predecessor_product is rejected.
   mode: ordered_list
   predecessor_product: ""
   # Approval order, earliest to latest. The list should end at the product
@@ -130,8 +132,9 @@ uat:
     mode: manager
     user:
       # Jira account/employee id matched against board issue assignee.
+      # Used only in my_issues mode; residual values are ignored in manager/MF modes.
       account_id: ""
-      display_name: ""
+      display_name: ""        # my_issues mode requires account_id when this is set
       # Optional legacy flag; my_issues mode implies only-my-issues behavior.
       only_my_issues: false
     quick_filters:

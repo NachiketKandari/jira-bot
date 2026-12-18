@@ -55,9 +55,11 @@ predecessor:            remaining = Submitted count of only the product
   `ccb.product_aliases` maps board labels to configured product names.
 - Use `ccb.mode: predecessor` with optional `ccb.predecessor_product` to watch
   only the team/product ahead of you (for example, when the queue before your
-  team drains to zero or a low submitted count). `notify_thresholds` controls
-  the trigger levels; `[0, 2, 3]` notifies at each crossing, while `[3]` sends
-  once when submitted reaches 3 or fewer.
+  team drains to zero or a low submitted count). Setting `predecessor_product`
+  while omitting `mode` implies predecessor mode; combining it with explicit
+  `ordered_list` is rejected. `notify_thresholds` controls the trigger levels;
+  `[0, 2, 3]` notifies at each crossing, while `[3]` sends once when submitted
+  reaches 3 or fewer.
 - When `remaining <= threshold` (default `3`) the monitor sends one mail, with
   edge-triggered dedupe persisted in `ccb.state_file`. It re-arms if remaining
   rises above the threshold, and `renotify_after` controls re-sends. Switching
@@ -113,8 +115,10 @@ go run ./cmd/uat-dashboard -config config.yaml
 - The dashboard includes an inline filter panel in the header for **Developer,
   Delivery Team, Status, Issue Type, Priority, Business Feature, Request
   Category, Product** and free-text search: choose any combination to filter
-  all tables, manager breakdowns and summary card counts live. The report
-  remains self-contained with no external assets.
+  all tables, manager breakdowns and summary card counts live. Dimensions that
+  are unset on every issue (for example Product when no Product field is
+  configured) are omitted. The report remains self-contained with no external
+  assets.
 - Lookahead: tomorrow normally; when today is Friday, Saturday through Monday
   are included (Thursday naturally covers Friday). Configurable with
   `uat.weekend_lookahead`.
@@ -128,10 +132,10 @@ go run ./cmd/uat-dashboard -config config.yaml
 
 `config.yaml` is tracked with safe empty placeholders for credentials,
 payload values and personal identifiers. Keep real cookie/API-key/payload
-values out of commits. `uat.scope.user.display_name` requires
-`uat.scope.user.account_id`. Use `uat.scope.mode: manager | my_issues |
-mf_new | mf_legacy` to select the ticket scope; changing only `mode` is safe —
-residual quick-filter/only-my-issues/user-account settings are ignored in
+values out of commits. In `my_issues` mode, `uat.scope.user.display_name`
+requires `uat.scope.user.account_id`. Use `uat.scope.mode: manager | my_issues
+| mf_new | mf_legacy` to select the ticket scope; changing only `mode` is safe
+— residual quick-filter/only-my-issues/user-account settings are ignored in
 manager and MF modes.
 
 - `jira.base_url`, `jira.user_id`, and `jira.auth.cookie` (full browser

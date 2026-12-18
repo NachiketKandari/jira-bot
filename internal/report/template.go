@@ -213,7 +213,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 
 <div class="cards" aria-label="Summary counts">
   <div class="card total"><div class="label">All Scoped Issues</div><div class="count" data-count-section="all-issues">{{.Counts.Total}}</div></div>
-  <div class="card total"><div class="label">In Development</div><div class="count">{{.Counts.InDevelopment}}</div></div>
+  <div class="card total"><div class="label">In Development</div><div class="count" data-count-stage="in_development">{{.Counts.InDevelopment}}</div></div>
   <div class="card miss"><div class="label">UAT Miss</div><div class="count" data-count-section="uat-miss">{{.Counts.UATMiss}}</div></div>
   <div class="card today"><div class="label">Due Today</div><div class="count" data-count-section="due-today">{{.Counts.DueToday}}</div></div>
   <div class="card window"><div class="label">UAT Window</div><div class="count" data-count-section="uat-window">{{.Counts.UATWindow}}</div></div>
@@ -399,7 +399,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
         }
       }
       if (show && lowerQuery) {
-        var haystack = (row.textContent || '').toLowerCase();
+        var haystack = (row.getAttribute('data-search') || row.textContent || '').toLowerCase();
         if (haystack.indexOf(lowerQuery) === -1) show = false;
       }
       row.hidden = !show;
@@ -425,6 +425,14 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       var count = 0;
       allRows.forEach(function (row) {
         if (!row.hidden && row.getAttribute('data-status') === status) count++;
+      });
+      el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-count-stage]').forEach(function (el) {
+      var stage = el.getAttribute('data-count-stage');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (!row.hidden && row.getAttribute('data-stage') === stage) count++;
       });
       el.textContent = String(count);
     });
@@ -481,8 +489,8 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 {{end}}
 </body>
 </html>
-{{define "rowAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}"{{end}}
-{{define "failureAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}"{{end}}
+{{define "rowAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-search="{{searchText .}}"{{end}}
+{{define "failureAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-search="{{failureSearchText .}}"{{end}}
 {{define "effectiveCell"}}
         {{if .HasEffective}}{{.EffectiveUAT}}{{if .EffectiveSource}} <span class="badge badge-{{.EffectiveSource}}">{{sourceLabel .EffectiveSource}}</span>{{end}}{{else}}—{{end}}
         {{if .Notes}}<div class="notes">{{range .Notes}}<span class="note-item">{{.}}</span>{{end}}</div>{{end}}

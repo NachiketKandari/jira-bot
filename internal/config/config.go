@@ -215,7 +215,6 @@ func Default() *Config {
 			SortBy:            "total",
 			NumberToShow:      50,
 			CacheBuster:       true,
-			Mode:              CCBModeOrderedList,
 			OrderedProducts: []string{
 				"Product A", "Product B", "Target Product",
 			},
@@ -337,12 +336,7 @@ func (c *Config) normalize() {
 	trim(&c.CCB.PredecessorProduct)
 	trim(&c.CCB.Metric)
 	trim(&c.CCB.SubjectPrefix)
-	c.CCB.Mode = NormalizeCCBMode(c.CCB.Mode)
-	// Setting predecessor_product without explicitly choosing a mode implies
-	// predecessor mode.
-	if c.CCB.Mode == CCBModeOrderedList && c.CCB.PredecessorProduct != "" {
-		c.CCB.Mode = CCBModePredecessor
-	}
+	c.CCB.Mode = c.effectiveCCBMode()
 	trim(&c.CCB.StateFile)
 	normalizeStrings(c.CCB.OrderedProducts)
 	c.CCB.ProductAliases = normalizeAliases(c.CCB.ProductAliases)
@@ -376,6 +370,18 @@ func (c *Config) normalize() {
 	trim(&c.UAT.ReportTitle)
 	trim(&c.UAT.OutputPath)
 	c.UAT.Scope.Mode = NormalizeUATScopeMode(c.UAT.Scope.Mode)
+}
+
+// effectiveCCBMode normalizes the configured mode. Setting
+// predecessor_product while omitting mode implies predecessor mode; an
+// explicit ordered_list plus predecessor_product is rejected by Validate.
+func (c *Config) effectiveCCBMode() string {
+	raw := strings.TrimSpace(c.CCB.Mode)
+	mode := NormalizeCCBMode(raw)
+	if raw == "" && strings.TrimSpace(c.CCB.PredecessorProduct) != "" {
+		return CCBModePredecessor
+	}
+	return mode
 }
 
 // NormalizeCCBMode accepts common spellings such as "ordered-list",
@@ -473,8 +479,12 @@ func (c *Config) Validate() error {
 	if targetIndex < 0 {
 		return fmt.Errorf("config: ccb.target_product %q is not in ccb.ordered_products", c.CCB.TargetProduct)
 	}
-	switch c.CCB.Mode {
+	ccbMode := c.effectiveCCBMode()
+	switch ccbMode {
 	case CCBModeOrderedList:
+		if c.CCB.PredecessorProduct != "" {
+			return errors.New("config: ccb.predecessor_product requires ccb.mode: predecessor (or omit ccb.mode)")
+		}
 	case CCBModePredecessor:
 		if c.CCB.PredecessorProduct != "" {
 			predIndex := -1
@@ -561,12 +571,12 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("config: uat.fields.%s %q must be customfield_<positive integer>", f.key, f.value)
 		}
 	}
-	if c.UAT.Scope.User.DisplayName != "" && c.UAT.Scope.User.AccountID == "" {
-		return errors.New("config: uat.scope.user.display_name requires uat.scope.user.account_id")
-	}
 	mode := NormalizeUATScopeMode(c.UAT.Scope.Mode)
 	switch mode {
 	case UATScopeModeMyIssues:
+		if c.UAT.Scope.User.DisplayName != "" && c.UAT.Scope.User.AccountID == "" {
+			return errors.New("config: uat.scope.user.display_name requires uat.scope.user.account_id")
+		}
 		if c.UAT.Scope.QuickFilters.OnlyMyIssues == "" && c.UAT.Scope.User.AccountID == "" && c.UAT.ActiveQuickFilters == "" {
 			return errors.New("config: uat.scope.mode my_issues requires uat.scope.quick_filters.only_my_issues, uat.scope.user.account_id or uat.active_quick_filters")
 		}

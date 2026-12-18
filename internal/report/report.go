@@ -28,17 +28,19 @@ func Render(r *uat.Report) ([]byte, error) {
 }
 
 var pageTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
-	"orDash":          orDash,
-	"sourceLabel":     sourceLabel,
-	"deltaText":       deltaText,
-	"formatTime":      formatTime,
-	"summaryLabel":    summaryLabel,
-	"developerName":   developerName,
-	"dimensionValue":  dimensionValue,
-	"assigneeOptions": assigneeOptions,
-	"filterGroups":    filterGroups,
-	"jiraLink":        jiraLink,
-	"failureData":     failureData,
+	"orDash":            orDash,
+	"sourceLabel":       sourceLabel,
+	"deltaText":         deltaText,
+	"formatTime":        formatTime,
+	"summaryLabel":      summaryLabel,
+	"developerName":     developerName,
+	"dimensionValue":    dimensionValue,
+	"assigneeOptions":   assigneeOptions,
+	"filterGroups":      filterGroups,
+	"searchText":        searchText,
+	"failureSearchText": failureSearchText,
+	"jiraLink":          jiraLink,
+	"failureData":       failureData,
 }).Parse(pageHTML))
 
 type failureView struct {
@@ -129,6 +131,29 @@ func dimensionValue(s string) string {
 		return trimmed
 	}
 	return "—"
+}
+
+// searchText returns every searchable field of an issue row. Row templates
+// include the same text in data-search so search matches identically in the
+// complete table and duplicated risk/InfoSec tables.
+func searchText(ri uat.ReportIssue) string {
+	parts := []string{
+		ri.Key, ri.Summary, ri.Status, developerName(ri.AssigneeName, ri.Assignee),
+		ri.IssueType, ri.Priority, ri.StoryPoints, ri.DeliveryTeam, ri.Epic,
+		ri.PlannedUAT, ri.AmendedUAT, ri.ActualUAT, ri.EffectiveUAT, ri.EffectiveSource,
+		ri.InfoSecStatus, ri.InfoSecSignOffDate, ri.RequestCategory, ri.BusinessFeature,
+		ri.Product, strings.Join(ri.Notes, " "),
+	}
+	return strings.Join(parts, " ")
+}
+
+func failureSearchText(f uat.FetchFailure) string {
+	parts := []string{
+		f.Key, f.Summary, f.Status, developerName(f.AssigneeName, f.Assignee),
+		f.IssueType, f.Priority, f.StoryPoints, f.DeliveryTeam, f.BusinessFeature,
+		f.RequestCategory, f.Product, f.Error,
+	}
+	return strings.Join(parts, " ")
 }
 
 // universe returns the distinct issue rows used to build filter choices. The

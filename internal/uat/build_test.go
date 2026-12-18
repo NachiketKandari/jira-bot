@@ -794,8 +794,11 @@ func TestBuildBoardSectionScopeFilteringAndDetailsFailure(t *testing.T) {
 	if len(report.FetchFailed) != 1 || report.FetchFailed[0].Key != "MRW-4" {
 		t.Fatalf("FetchFailed = %+v", report.FetchFailed)
 	}
-	if report.Counts.InfoSec != 1 || report.Counts.UATSignOff != 1 || report.Counts.FetchFailed != 1 {
+	if report.Counts.InfoSec != 1 || report.Counts.UATSignOff != 1 || report.Counts.FetchFailed != 1 || report.Counts.Total != 2 {
 		t.Fatalf("counts = %+v", report.Counts)
+	}
+	if findIssue(report.AllIssues, "MRW-4") != nil {
+		t.Fatalf("unverified failed issue leaked into AllIssues: %+v", report.AllIssues)
 	}
 	info := report.InfoSec[0]
 	if info.ActualUAT != "2026-10-24" || info.InfoSecSignOffDate != "2026-10-20" ||

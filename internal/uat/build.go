@@ -210,8 +210,9 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 	}
 
 	type candidate struct {
-		issue BoardIssue
-		kind  sectionKind
+		issue             BoardIssue
+		kind              sectionKind
+		needsScopeDetails bool
 	}
 	candidates := make([]candidate, 0)
 	unknownCount := 0
@@ -223,10 +224,15 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 			}
 			continue
 		}
-		if boardScopeDecision(issue, opts, true) == scopeExclude {
+		decision := boardScopeDecision(issue, opts, true)
+		if decision == scopeExclude {
 			continue
 		}
-		candidates = append(candidates, candidate{issue: issue, kind: issueKind(status, opts)})
+		candidates = append(candidates, candidate{
+			issue:             issue,
+			kind:              issueKind(status, opts),
+			needsScopeDetails: decision == scopeNeedsDetails,
+		})
 	}
 	if unknownCount > 0 {
 		report.Warnings = append(report.Warnings, fmt.Sprintf(
@@ -326,6 +332,12 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		if o.failure != nil {
 			failure := *o.failure
 			report.FetchFailed = append(report.FetchFailed, failure)
+			if o.needsScopeDetails {
+				// The scope filter could only be verified from per-issue
+				// details, which failed; do not leak an unverified issue into
+				// scoped totals/breakdowns.
+				continue
+			}
 			ri := buildIssueRow(o.issue, IssueDetails{}, today, baseURL, opts)
 			ri.Stage = stageName(o.kind)
 			ri.Notes = append(ri.Notes, "details fetch failed: "+failure.Error)
