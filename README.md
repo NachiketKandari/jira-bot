@@ -136,12 +136,14 @@ go run ./cmd/uat-dashboard -config config.yaml
   Developer** with per-team-member counts by case bucket and UAT delta
   summaries (Overdue UAT, Due Today, Avg Δ UAT days).
 - **Planned vs Done Work** shows planned dev/QA/total hours versus done hours
-  and the hours delta, with a **Planned vs Done by Developer** table. Effort
+  and plain-language **Hours Remaining / Overdone** values (for example,
+  `4 hrs overdone` or `2 hrs remaining`); overdone effort is highlighted in
+  orange. It also includes a **Planned vs Done by Developer** table. Effort
   field ids come from `uat.fields.planned_dev_effort`,
   `planned_qa_effort`, `total_effort`, and optional `actual_effort`; when
   `actual_effort` is empty, Done Hours falls back to Jira's timetracking
   Time Spent value. All issue tables also include Planned Hours, Done Hours
-  and Hours Δ columns.
+  and Hours Remaining / Overdone columns.
 - Lookahead: tomorrow normally; when today is Friday, Saturday through Monday
   are included (Thursday naturally covers Friday). Configurable with
   `uat.weekend_lookahead`.

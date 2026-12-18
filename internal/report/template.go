@@ -196,6 +196,16 @@ a:hover { text-decoration: underline; }
 .ok { color: var(--green); }
 .overdue { color: var(--red); font-weight: 600; }
 .due-today { color: var(--orange); font-weight: 600; }
+.effort-outcome { font-weight: 700; white-space: nowrap; }
+.case-count.effort-outcome { white-space: normal; line-height: 1.25; }
+.effort-overdone { color: var(--orange); }
+.effort-remaining { color: var(--blue); }
+.effort-on-plan { color: var(--green); }
+.effort-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid transparent; font-size: 12px; }
+.effort-badge.effort-overdone { background: var(--orange-bg); border-color: #fec84b; }
+.effort-badge.effort-remaining { background: var(--blue-bg); border-color: #b2ddff; }
+.effort-card-overdone { border-color: #fec84b; background: var(--orange-bg); }
+.effort-card-overdone .case-label { color: var(--orange); }
 footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: center; }
 @media print {
   body { background: #fff; padding: 0; font-size: 11px; }
@@ -310,7 +320,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <div class="case-card"><div class="case-label">Planned QA Hours</div><div class="case-count" data-effort-sum="qa">{{$effort.PlannedQA}}</div></div>
       <div class="case-card"><div class="case-label">Planned Total Hours</div><div class="case-count" data-effort-sum="planned">{{$effort.Planned}}</div></div>
       <div class="case-card"><div class="case-label">Done Hours</div><div class="case-count" data-effort-sum="done">{{$effort.Done}}</div></div>
-      <div class="case-card"><div class="case-label">Hours Δ (Planned - Done)</div><div class="case-count" data-effort-sum="delta">{{$effort.Delta}}</div></div>
+      <div class="case-card effort-card{{if eq $effort.DeltaClass "effort-overdone"}} effort-card-overdone{{end}}"><div class="case-label">Hours Remaining / Overdone</div><div class="case-count effort-outcome {{$effort.DeltaClass}}" data-effort-sum="delta">{{$effort.Delta}}</div></div>
     </div>
   </div>
   {{end}}
@@ -359,7 +369,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     <p class="section-note">Per team member effort totals. Dashes mean the effort fields are empty or not configured on Jira.</p>
     <div class="table-wrap">
     <table class="summary-table">
-      <thead><tr><th scope="col">Developer</th><th scope="col">Issues</th><th scope="col">Planned Dev Hours</th><th scope="col">Planned QA Hours</th><th scope="col">Planned Total Hours</th><th scope="col">Done Hours</th><th scope="col">Hours Δ</th></tr></thead>
+      <thead><tr><th scope="col">Developer</th><th scope="col">Issues</th><th scope="col">Planned Dev Hours</th><th scope="col">Planned QA Hours</th><th scope="col">Planned Total Hours</th><th scope="col">Done Hours</th><th scope="col">Hours Remaining / Overdone</th></tr></thead>
       <tbody>
         {{range $effortDevs}}
         <tr>
@@ -369,7 +379,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
           <td data-dev-effort-qa="{{.Value}}">{{.PlannedQA}}</td>
           <td data-dev-effort-planned="{{.Value}}">{{.Planned}}</td>
           <td data-dev-effort-done="{{.Value}}">{{.Done}}</td>
-          <td data-dev-effort-delta="{{.Value}}">{{.Delta}}</td>
+          <td><span class="effort-badge effort-outcome {{.DeltaClass}}" data-dev-effort-delta="{{.Value}}">{{.Delta}}</span></td>
         </tr>
         {{end}}
       </tbody>
@@ -805,12 +815,45 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       });
       return { sum: sum, count: count };
     }
-    function formatEffortValue(v, signed) {
+    function formatEffortValue(v) {
       var rounded = Math.round(v * 100) / 100;
       if (rounded === 0) return '0';
-      var text = String(rounded);
-      if (signed && rounded > 0) text = '+' + text;
-      return text;
+      return String(rounded);
+    }
+    function effortOutcome(v) {
+      var rounded = Math.round(v * 100) / 100;
+      if (rounded < 0) {
+        var over = Math.abs(rounded);
+        return {
+          text: String(over) + (over === 1 ? ' hr overdone' : ' hrs overdone'),
+          className: 'effort-overdone'
+        };
+      }
+      if (rounded > 0) {
+        return {
+          text: String(rounded) + (rounded === 1 ? ' hr remaining' : ' hrs remaining'),
+          className: 'effort-remaining'
+        };
+      }
+      return { text: 'On plan', className: 'effort-on-plan' };
+    }
+    function updateEffortCard(el, overdone) {
+      var card = el.closest ? el.closest('.effort-card') : null;
+      if (!card) return;
+      card.classList.remove('effort-card-overdone');
+      if (overdone) card.classList.add('effort-card-overdone');
+    }
+    function setEffortOutcome(el, v) {
+      var outcome = effortOutcome(v);
+      el.textContent = outcome.text;
+      el.classList.remove('effort-overdone', 'effort-remaining', 'effort-on-plan');
+      el.classList.add(outcome.className);
+      updateEffortCard(el, outcome.className === 'effort-overdone');
+    }
+    function clearEffortOutcome(el) {
+      el.textContent = '—';
+      el.classList.remove('effort-overdone', 'effort-remaining', 'effort-on-plan');
+      updateEffortCard(el, false);
     }
     var effortSums = {
       dev: sumRowAttribute(breakdownVisible, 'data-planned-dev'),
@@ -822,28 +865,28 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       var key = el.getAttribute('data-effort-sum');
       if (key === 'delta') {
         if (effortSums.planned.count > 0 && effortSums.done.count > 0) {
-          el.textContent = formatEffortValue(effortSums.planned.sum - effortSums.done.sum, true);
+          setEffortOutcome(el, effortSums.planned.sum - effortSums.done.sum);
         } else {
-          el.textContent = '—';
+          clearEffortOutcome(el);
         }
         return;
       }
       var result = effortSums[key];
-      el.textContent = result && result.count > 0 ? formatEffortValue(result.sum, false) : '—';
+      el.textContent = result && result.count > 0 ? formatEffortValue(result.sum) : '—';
     });
-    function updateDevEffortCells(cellAttr, rowAttr, signed) {
+    function updateDevEffortCells(cellAttr, rowAttr) {
       document.querySelectorAll('[' + cellAttr + ']').forEach(function (el) {
         var dev = el.getAttribute(cellAttr);
         var result = sumRowAttribute(function (row) {
           return breakdownVisible(row) && row.getAttribute('data-assignee') === dev;
         }, rowAttr);
-        el.textContent = result.count > 0 ? formatEffortValue(result.sum, signed) : '—';
+        el.textContent = result.count > 0 ? formatEffortValue(result.sum) : '—';
       });
     }
-    updateDevEffortCells('data-dev-effort-dev', 'data-planned-dev', false);
-    updateDevEffortCells('data-dev-effort-qa', 'data-planned-qa', false);
-    updateDevEffortCells('data-dev-effort-planned', 'data-planned-effort', false);
-    updateDevEffortCells('data-dev-effort-done', 'data-done-effort', false);
+    updateDevEffortCells('data-dev-effort-dev', 'data-planned-dev');
+    updateDevEffortCells('data-dev-effort-qa', 'data-planned-qa');
+    updateDevEffortCells('data-dev-effort-planned', 'data-planned-effort');
+    updateDevEffortCells('data-dev-effort-done', 'data-done-effort');
     document.querySelectorAll('[data-dev-effort-issues]').forEach(function (el) {
       var dev = el.getAttribute('data-dev-effort-issues');
       var count = 0;
@@ -860,9 +903,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       var planned = sumRowAttribute(match, 'data-planned-effort');
       var done = sumRowAttribute(match, 'data-done-effort');
       if (planned.count > 0 && done.count > 0) {
-        el.textContent = formatEffortValue(planned.sum - done.sum, true);
+        setEffortOutcome(el, planned.sum - done.sum);
       } else {
-        el.textContent = '—';
+        clearEffortOutcome(el);
       }
     });
     document.querySelectorAll('table').forEach(function (table) {
@@ -966,6 +1009,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
         {{if .Notes}}<div class="notes">{{range .Notes}}<span class="note-item">{{.}}</span>{{end}}</div>{{end}}
 {{end}}
 {{define "deltaCell"}}<td class="delta{{if lt .DeltaDays 0}} overdue{{else if eq .DeltaDays 0}} due-today{{end}}">{{if .HasEffective}}{{deltaText .}}{{else}}—{{end}}</td>{{end}}
+{{define "effortOutcomeCell"}}<td class="date">{{if effortOutcomeClass .}}<span class="effort-badge effort-outcome {{effortOutcomeClass .}}">{{effortOutcomeText .}}</span>{{else}}—{{end}}</td>{{end}}
 {{define "allIssuesTable"}}
 <div class="table-wrap">
 <table>
@@ -980,7 +1024,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Story Points</th>
       <th scope="col">Planned Hours</th>
       <th scope="col">Done Hours</th>
-      <th scope="col">Hours Δ</th>
+      <th scope="col">Hours Remaining / Overdone</th>
       <th scope="col">Delivery Team</th>
       <th scope="col">Epic</th>
       <th scope="col">Planned UAT</th>
@@ -1008,7 +1052,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <td>{{orDash .StoryPoints}}</td>
       <td class="date">{{orDash .PlannedEffort}}</td>
       <td class="date">{{orDash .DoneEffort}}</td>
-      <td class="date">{{orDash .EffortDelta}}</td>
+      {{template "effortOutcomeCell" .}}
       <td>{{orDash .DeliveryTeam}}</td>
       <td>{{orDash .Epic}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>
@@ -1042,7 +1086,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Priority</th>
       <th scope="col">Planned Hours</th>
       <th scope="col">Done Hours</th>
-      <th scope="col">Hours Δ</th>
+      <th scope="col">Hours Remaining / Overdone</th>
       <th scope="col">Delivery Team</th>
       <th scope="col">Status</th>
       <th scope="col">Planned UAT</th>
@@ -1063,7 +1107,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <td>{{orDash .Priority}}</td>
       <td class="date">{{orDash .PlannedEffort}}</td>
       <td class="date">{{orDash .DoneEffort}}</td>
-      <td class="date">{{orDash .EffortDelta}}</td>
+      {{template "effortOutcomeCell" .}}
       <td>{{orDash .DeliveryTeam}}</td>
       <td>{{.Status}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>
@@ -1092,7 +1136,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Priority</th>
       <th scope="col">Planned Hours</th>
       <th scope="col">Done Hours</th>
-      <th scope="col">Hours Δ</th>
+      <th scope="col">Hours Remaining / Overdone</th>
       <th scope="col">Delivery Team</th>
       <th scope="col">Status</th>
       <th scope="col">Planned UAT</th>
@@ -1114,7 +1158,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <td>{{orDash .Priority}}</td>
       <td class="date">{{orDash .PlannedEffort}}</td>
       <td class="date">{{orDash .DoneEffort}}</td>
-      <td class="date">{{orDash .EffortDelta}}</td>
+      {{template "effortOutcomeCell" .}}
       <td>{{orDash .DeliveryTeam}}</td>
       <td>{{.Status}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>

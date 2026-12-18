@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -46,6 +47,8 @@ var pageTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
 	"effortSummary":         effortSummary,
 	"developerEffortCounts": developerEffortCounts,
 	"effortNumber":          effortNumber,
+	"effortOutcomeText":     effortOutcomeText,
+	"effortOutcomeClass":    effortOutcomeClass,
 	"searchText":            searchText,
 	"failureSearchText":     failureSearchText,
 	"jiraLink":              jiraLink,
@@ -344,12 +347,56 @@ func effortNumber(raw string) string {
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
+// effortOutcome converts planned minus done hours into plain-language wording.
+// Positive values are remaining hours; negative values are overdone hours and
+// receive the orange overdone style.
+func effortOutcome(delta float64) (string, string) {
+	delta = math.Round(delta*100) / 100
+	switch {
+	case delta < 0:
+		v := -delta
+		return fmt.Sprintf("%s %s overdone", formatReportNumber(v), hoursUnit(v)), "effort-overdone"
+	case delta > 0:
+		return fmt.Sprintf("%s %s remaining", formatReportNumber(delta), hoursUnit(delta)), "effort-remaining"
+	default:
+		return "On plan", "effort-on-plan"
+	}
+}
+
+func hoursUnit(v float64) string {
+	if math.Abs(v) == 1 {
+		return "hr"
+	}
+	return "hrs"
+}
+
+func effortOutcomeText(ri uat.ReportIssue) string {
+	planned, plannedOK := parseReportNumber(ri.PlannedEffort)
+	done, doneOK := parseReportNumber(ri.DoneEffort)
+	if !plannedOK || !doneOK {
+		return "—"
+	}
+	text, _ := effortOutcome(planned - done)
+	return text
+}
+
+func effortOutcomeClass(ri uat.ReportIssue) string {
+	planned, plannedOK := parseReportNumber(ri.PlannedEffort)
+	done, doneOK := parseReportNumber(ri.DoneEffort)
+	if !plannedOK || !doneOK {
+		return ""
+	}
+	_, class := effortOutcome(planned - done)
+	return class
+}
+
 type effortSummaryView struct {
 	PlannedDev string
 	PlannedQA  string
 	Planned    string
 	Done       string
 	Delta      string
+	DeltaClass string
 }
 
 func effortSummary(r *uat.Report) effortSummaryView {
@@ -390,12 +437,7 @@ func effortSummary(r *uat.Report) effortSummaryView {
 		out.Done = formatReportNumber(doneSum)
 	}
 	if plannedCount > 0 && doneCount > 0 {
-		delta := plannedSum - doneSum
-		if delta > 0 {
-			out.Delta = "+" + formatReportNumber(delta)
-		} else {
-			out.Delta = formatReportNumber(delta)
-		}
+		out.Delta, out.DeltaClass = effortOutcome(plannedSum - doneSum)
 	}
 	return out
 }
@@ -409,6 +451,7 @@ type developerEffort struct {
 	Planned    string
 	Done       string
 	Delta      string
+	DeltaClass string
 }
 
 func developerEffortCounts(r *uat.Report) []developerEffort {
@@ -476,12 +519,7 @@ func developerEffortCounts(r *uat.Report) []developerEffort {
 			row.Done = formatReportNumber(s.done)
 		}
 		if s.plannedCount > 0 && s.doneCount > 0 {
-			delta := s.planned - s.done
-			if delta > 0 {
-				row.Delta = "+" + formatReportNumber(delta)
-			} else {
-				row.Delta = formatReportNumber(delta)
-			}
+			row.Delta, row.DeltaClass = effortOutcome(s.planned - s.done)
 		}
 		out = append(out, row)
 	}
@@ -506,7 +544,7 @@ func searchText(ri uat.ReportIssue) string {
 	parts := []string{
 		ri.Key, ri.Summary, ri.Status, developerName(ri.AssigneeName, ri.Assignee),
 		ri.IssueType, ri.Priority, ri.StoryPoints, ri.PlannedDevEffort, ri.PlannedQAEffort,
-		ri.PlannedEffort, ri.DoneEffort, ri.EffortDelta, ri.DeliveryTeam, ri.Epic,
+		ri.PlannedEffort, ri.DoneEffort, ri.EffortDelta, effortOutcomeText(ri), ri.DeliveryTeam, ri.Epic,
 		ri.PlannedUAT, ri.AmendedUAT, ri.ActualUAT, ri.EffectiveUAT, ri.EffectiveSource,
 		ri.InfoSecStatus, ri.InfoSecSignOffDate, ri.RequestCategory, ri.BusinessFeature,
 		ri.Product, strings.Join(ri.Notes, " "),

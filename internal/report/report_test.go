@@ -125,15 +125,17 @@ func sampleReport() *uat.Report {
 				Notes:            []string{`invalid <b>raw</b> date`},
 			},
 			{
-				Key:          "MRW-107",
-				Summary:      "",
-				AssigneeName: "Dev One",
-				Status:       "InfoSec",
-				Stage:        "infosec",
-				IssueType:    "Bug",
-				DeliveryTeam: "MF Legacy",
-				ActualUAT:    "2026-10-24",
-				JiraURL:      "https://jira.example.test/browse/MRW-107",
+				Key:           "MRW-107",
+				Summary:       "",
+				AssigneeName:  "Dev One",
+				Status:        "InfoSec",
+				Stage:         "infosec",
+				IssueType:     "Bug",
+				PlannedEffort: "8",
+				DoneEffort:    "12",
+				DeliveryTeam:  "MF Legacy",
+				ActualUAT:     "2026-10-24",
+				JiraURL:       "https://jira.example.test/browse/MRW-107",
 			},
 			{
 				Key:          "MRW-109",
@@ -246,7 +248,11 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		"Planned Dev Hours",
 		"Planned Total Hours",
 		"Done Hours",
-		"Hours Δ (Planned - Done)",
+		"Hours Remaining / Overdone",
+		"14 hrs remaining",
+		"4 hrs overdone",
+		"effort-overdone",
+		"effort-remaining",
 		"Planned vs Done by Developer",
 		"Planned Hours",
 		`data-effort-sum="dev"`,
@@ -344,6 +350,9 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		"tr[data-assignee]",
 		"No issues match selected filters",
 		`<th scope="col">Delta</th>`,
+		"effortOutcome",
+		"effort-card-overdone",
+		"hrs overdone",
 		"Overdue 7d",
 		"Due today",
 		"Tomorrow",
@@ -369,6 +378,7 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`Open in Jira`,
 		`Broken <issue>`,
 		`boom & failed`,
+		`Hours Δ`,
 	}
 	for _, bad := range forbidden {
 		if strings.Contains(html, bad) {
@@ -545,7 +555,8 @@ func TestEffortSummaryAndDeveloperEffort(t *testing.T) {
 		{Status: "New"},
 	}}
 	sum := effortSummary(r)
-	if sum.PlannedDev != "30" || sum.PlannedQA != "6" || sum.Planned != "32" || sum.Done != "14.5" || sum.Delta != "+17.5" {
+	if sum.PlannedDev != "30" || sum.PlannedQA != "6" || sum.Planned != "32" || sum.Done != "14.5" ||
+		sum.Delta != "17.5 hrs remaining" || sum.DeltaClass != "effort-remaining" {
 		t.Fatalf("effortSummary = %+v", sum)
 	}
 	devs := developerEffortCounts(r)
@@ -553,17 +564,51 @@ func TestEffortSummaryAndDeveloperEffort(t *testing.T) {
 		t.Fatalf("developerEffortCounts = %+v", devs)
 	}
 	if devs[0].Label != "Alice" || devs[0].Issues != 2 || devs[0].PlannedDev != "20" || devs[0].PlannedQA != "4" ||
-		devs[0].Planned != "20" || devs[0].Done != "14.5" || devs[0].Delta != "+5.5" {
+		devs[0].Planned != "20" || devs[0].Done != "14.5" || devs[0].Delta != "5.5 hrs remaining" ||
+		devs[0].DeltaClass != "effort-remaining" {
 		t.Errorf("Alice effort = %+v", devs[0])
 	}
 	if devs[1].Label != "Bob" || devs[1].Issues != 1 || devs[1].PlannedDev != "10" || devs[1].PlannedQA != "2" ||
-		devs[1].Planned != "12" || devs[1].Done != "—" || devs[1].Delta != "—" {
+		devs[1].Planned != "12" || devs[1].Done != "—" || devs[1].Delta != "—" || devs[1].DeltaClass != "" {
 		t.Errorf("Bob effort = %+v", devs[1])
 	}
 	if devs[2].Label != "Unassigned" || devs[2].Planned != "—" {
 		t.Errorf("unassigned effort = %+v", devs[2])
 	}
-	if got := effortSummary(nil); got.Planned != "—" || got.Delta != "—" {
+	over := &uat.Report{AllIssues: []uat.ReportIssue{
+		{AssigneeName: "Cara", PlannedEffort: "8", DoneEffort: "12"},
+	}}
+	overSum := effortSummary(over)
+	if overSum.Delta != "4 hrs overdone" || overSum.DeltaClass != "effort-overdone" {
+		t.Errorf("overdone effortSummary = %+v", overSum)
+	}
+	overDevs := developerEffortCounts(over)
+	if len(overDevs) != 1 || overDevs[0].Delta != "4 hrs overdone" || overDevs[0].DeltaClass != "effort-overdone" {
+		t.Errorf("overdone developerEffortCounts = %+v", overDevs)
+	}
+	for _, tc := range []struct {
+		delta float64
+		text  string
+		class string
+	}{
+		{delta: 2, text: "2 hrs remaining", class: "effort-remaining"},
+		{delta: 1, text: "1 hr remaining", class: "effort-remaining"},
+		{delta: 0, text: "On plan", class: "effort-on-plan"},
+		{delta: -1, text: "1 hr overdone", class: "effort-overdone"},
+		{delta: -3.5, text: "3.5 hrs overdone", class: "effort-overdone"},
+	} {
+		text, class := effortOutcome(tc.delta)
+		if text != tc.text || class != tc.class {
+			t.Errorf("effortOutcome(%v) = %q, %q; want %q, %q", tc.delta, text, class, tc.text, tc.class)
+		}
+	}
+	if got := effortOutcomeText(uat.ReportIssue{PlannedEffort: "8", DoneEffort: "12"}); got != "4 hrs overdone" {
+		t.Errorf("effortOutcomeText overdone = %q", got)
+	}
+	if got := effortOutcomeClass(uat.ReportIssue{PlannedEffort: "8"}); got != "" {
+		t.Errorf("effortOutcomeClass missing done = %q", got)
+	}
+	if got := effortSummary(nil); got.Planned != "—" || got.Delta != "—" || got.DeltaClass != "" {
 		t.Errorf("nil effortSummary = %+v", got)
 	}
 	if got := developerEffortCounts(nil); got != nil {
