@@ -124,9 +124,24 @@ go run ./cmd/uat-dashboard -config config.yaml
   InfoSec, UAT Sign-Off, Fetch Failed) is collapsible, with section count
   badges in the headers and **Expand all sections / Collapse all sections**
   controls.
-- Manager Breakdown includes a **Cases by Developer** table: per-team-member
-  counts by workflow status (New / not yet accepted, Accepted / not yet in
-  development, In Development, testing, UAT statuses, hold, closed, etc.).
+- Every issue card has a **localized card filter**: choose Overall or a
+  dimension (Developer, Delivery Team, Status, Issue Type, Priority) and a
+  value to filter only that card; its header badge and empty state update
+  without changing the other cards or global summary counts. Manager
+  Breakdown can also be locally filtered by dimension/value to recalculate its
+  status/case/team/developer counts.
+- Manager Breakdown includes a **Case Overview** with explicit buckets for
+  **New (Not Accepted)**, **Accepted (Not In Development)**, In Development,
+  testing, InfoSec, UAT statuses, hold, closed, etc., plus **Cases by
+  Developer** with per-team-member counts by case bucket and UAT delta
+  summaries (Overdue UAT, Due Today, Avg Δ UAT days).
+- **Planned vs Done Work** shows planned dev/QA/total hours versus done hours
+  and the hours delta, with a **Planned vs Done by Developer** table. Effort
+  field ids come from `uat.fields.planned_dev_effort`,
+  `planned_qa_effort`, `total_effort`, and optional `actual_effort`; when
+  `actual_effort` is empty, Done Hours falls back to Jira's timetracking
+  Time Spent value. All issue tables also include Planned Hours, Done Hours
+  and Hours Δ columns.
 - Lookahead: tomorrow normally; when today is Friday, Saturday through Monday
   are included (Thursday naturally covers Friday). Configurable with
   `uat.weekend_lookahead`.
@@ -153,7 +168,7 @@ manager and MF modes.
   `ccb.target_product`, and `ccb.product_aliases`.
 - `mail.endpoint`, `mail.api_key`, and `mail.payload` (fill in the `docType`
   and all eight `jsonPayload` values for your gateway).
-- `uat.fields.*` (defaults match the captured field ids; set
-  `infosec_signoff_date` if the field exists on your Jira screen),
-  `uat.scope.mode`, `uat.scope.*`, `uat.selected_project_key`, and
-  `uat.report_title`.
+- `uat.fields.*` (defaults match the captured field ids, including planned dev/
+  QA/total effort; set `actual_effort` and `infosec_signoff_date` if those
+  fields exist on your Jira screen), `uat.scope.mode`, `uat.scope.*`,
+  `uat.selected_project_key`, and `uat.report_title`.

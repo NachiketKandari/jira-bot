@@ -153,6 +153,10 @@ func baseOptions(now time.Time) Options {
 		BusinessFeatureField:    "customfield_10338",
 		RequestCategoryField:    "customfield_10409",
 		ProductField:            "customfield_10450",
+		PlannedDevEffortField:   "customfield_10411",
+		PlannedQAEffortField:    "customfield_10412",
+		TotalEffortField:        "customfield_10500",
+		ActualEffortField:       "customfield_10451",
 		WeekendLookahead:        true,
 		FetchConcurrency:        4,
 	}
@@ -534,7 +538,11 @@ func TestBuildManagerIncludesAllStatusesTeamsAndFutureDates(t *testing.T) {
 			`<div id="customfield_10338-val">` + feature + `</div>` +
 			`<div id="customfield_10409-val">` + category + `</div>` +
 			`<div id="customfield_10450-val">` + product + `</div>` +
-			`<div id="customfield_10435-val">Required-Pending</div>`
+			`<div id="customfield_10435-val">Required-Pending</div>` +
+			`<div id="customfield_10411-val">8</div>` +
+			`<div id="customfield_10412-val">2</div>` +
+			`<div id="customfield_10500-val">10</div>` +
+			`<div id="customfield_10451-val">6</div>`
 		people := `<div id="assignee-val"><span id="issue_summary_assignee_acct-1">` + assigneeName + `</span></div>`
 		src.issues[key] = makeIssueJSONPanels(key, summary, status, dates, details, people)
 	}
@@ -572,7 +580,10 @@ func TestBuildManagerIncludesAllStatusesTeamsAndFutureDates(t *testing.T) {
 	}
 	if report.AllIssues[0].AssigneeName != "Alice" || report.AllIssues[0].DeliveryTeam != "MF New" ||
 		report.AllIssues[0].BusinessFeature != "MF" || report.AllIssues[0].RequestCategory != "Technical Improvements" ||
-		report.AllIssues[0].Product != "MF-FI" || report.AllIssues[0].IssueType != "Story" {
+		report.AllIssues[0].Product != "MF-FI" || report.AllIssues[0].IssueType != "Story" ||
+		report.AllIssues[0].PlannedDevEffort != "8" || report.AllIssues[0].PlannedQAEffort != "2" ||
+		report.AllIssues[0].PlannedEffort != "10" || report.AllIssues[0].DoneEffort != "6" ||
+		report.AllIssues[0].EffortDelta != "+4" {
 		t.Errorf("details enrichment failed: %+v", report.AllIssues[0])
 	}
 	if findIssue(report.AllIssues, "MRW-2").DeliveryTeam != "MF Legacy" {
@@ -619,6 +630,46 @@ func TestBuildManagerIncludesAllStatusesTeamsAndFutureDates(t *testing.T) {
 		if findIssue(filtered.AllIssues, key) != nil {
 			t.Errorf("filtered AllIssues unexpectedly contains %s", key)
 		}
+	}
+}
+
+func TestParseEffortNumberAndFormatters(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want float64
+		ok   bool
+	}{
+		{"", 0, false},
+		{"n/a", 0, false},
+		{"28", 28, true},
+		{" 28h ", 28, true},
+		{"1,234.5 hours", 1234.5, true},
+		{"45m", 0.75, true},
+		{"7h 30m", 7.5, true},
+		{"1d", 8, true},
+		{"-2", -2, true},
+		{"0", 0, true},
+	}
+	for _, tc := range cases {
+		got, ok := ParseEffortNumber(tc.raw)
+		if ok != tc.ok || (ok && got != tc.want) {
+			t.Errorf("ParseEffortNumber(%q) = %v, %v; want %v, %v", tc.raw, got, ok, tc.want, tc.ok)
+		}
+	}
+	if got := formatEffortNumber(10); got != "10" {
+		t.Errorf("formatEffortNumber(10) = %q", got)
+	}
+	if got := formatEffortNumber(12.50); got != "12.5" {
+		t.Errorf("formatEffortNumber(12.5) = %q", got)
+	}
+	if got := formatEffortNumber(-0.0); got != "0" {
+		t.Errorf("formatEffortNumber(-0) = %q", got)
+	}
+	if got := formatEffortDelta(4); got != "+4" {
+		t.Errorf("formatEffortDelta(4) = %q", got)
+	}
+	if got := formatEffortDelta(-2.5); got != "-2.5" {
+		t.Errorf("formatEffortDelta(-2.5) = %q", got)
 	}
 }
 

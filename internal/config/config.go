@@ -154,6 +154,10 @@ type UATFields struct {
 	BusinessFeature    string `yaml:"business_feature"`
 	RequestCategory    string `yaml:"request_category"`
 	Product            string `yaml:"product"`
+	PlannedDevEffort   string `yaml:"planned_dev_effort"`
+	PlannedQAEffort    string `yaml:"planned_qa_effort"`
+	TotalEffort        string `yaml:"total_effort"`
+	ActualEffort       string `yaml:"actual_effort"`
 }
 
 // CCB evaluation modes.
@@ -255,13 +259,16 @@ func Default() *Config {
 				UATSignOff:    "UAT Sign-Off",
 			},
 			Fields: UATFields{
-				PlannedUAT:      "customfield_10415",
-				AmendedUAT:      "customfield_10416",
-				InfoSecStatus:   "customfield_10435",
-				ActualUAT:       "customfield_10420",
-				DeliveryTeam:    "customfield_10401",
-				BusinessFeature: "customfield_10338",
-				RequestCategory: "customfield_10409",
+				PlannedUAT:       "customfield_10415",
+				AmendedUAT:       "customfield_10416",
+				InfoSecStatus:    "customfield_10435",
+				ActualUAT:        "customfield_10420",
+				DeliveryTeam:     "customfield_10401",
+				BusinessFeature:  "customfield_10338",
+				RequestCategory:  "customfield_10409",
+				PlannedDevEffort: "customfield_10411",
+				PlannedQAEffort:  "customfield_10412",
+				TotalEffort:      "customfield_10500",
 			},
 			Scope: UATScope{
 				Mode:         UATScopeModeManager,
@@ -357,6 +364,10 @@ func (c *Config) normalize() {
 	trim(&c.UAT.Fields.BusinessFeature)
 	trim(&c.UAT.Fields.RequestCategory)
 	trim(&c.UAT.Fields.Product)
+	trim(&c.UAT.Fields.PlannedDevEffort)
+	trim(&c.UAT.Fields.PlannedQAEffort)
+	trim(&c.UAT.Fields.TotalEffort)
+	trim(&c.UAT.Fields.ActualEffort)
 	trim(&c.UAT.Scope.User.AccountID)
 	trim(&c.UAT.Scope.User.DisplayName)
 	trim(&c.UAT.Scope.QuickFilters.OnlyMyIssues)
@@ -560,6 +571,10 @@ func (c *Config) Validate() error {
 		{"business_feature", c.UAT.Fields.BusinessFeature, false},
 		{"request_category", c.UAT.Fields.RequestCategory, false},
 		{"product", c.UAT.Fields.Product, false},
+		{"planned_dev_effort", c.UAT.Fields.PlannedDevEffort, false},
+		{"planned_qa_effort", c.UAT.Fields.PlannedQAEffort, false},
+		{"total_effort", c.UAT.Fields.TotalEffort, false},
+		{"actual_effort", c.UAT.Fields.ActualEffort, false},
 	} {
 		if f.value == "" {
 			if f.required {

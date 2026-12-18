@@ -44,6 +44,10 @@ type Options struct {
 	BusinessFeatureField    string
 	RequestCategoryField    string
 	ProductField            string
+	PlannedDevEffortField   string
+	PlannedQAEffortField    string
+	TotalEffortField        string
+	ActualEffortField       string
 	Scope                   Scope
 	WeekendLookahead        bool
 	ReportTitle             string
@@ -73,6 +77,11 @@ type ReportIssue struct {
 	BusinessFeature    string
 	RequestCategory    string
 	Product            string
+	PlannedDevEffort   string
+	PlannedQAEffort    string
+	PlannedEffort      string
+	DoneEffort         string
+	EffortDelta        string
 	PlannedUAT         string // ISO YYYY-MM-DD or invalid raw value
 	AmendedUAT         string // ISO YYYY-MM-DD or invalid raw value
 	ActualUAT          string // ISO YYYY-MM-DD or invalid raw value
@@ -299,6 +308,10 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 						BusinessFeature:    opts.BusinessFeatureField,
 						RequestCategory:    opts.RequestCategoryField,
 						Product:            opts.ProductField,
+						PlannedDevEffort:   opts.PlannedDevEffortField,
+						PlannedQAEffort:    opts.PlannedQAEffortField,
+						TotalEffort:        opts.TotalEffortField,
+						ActualEffort:       opts.ActualEffortField,
 					})
 					if err != nil {
 						fail(err)
@@ -814,7 +827,117 @@ func buildIssueBase(bi BoardIssue, details IssueDetails, baseURL string, opts Op
 	ri.BusinessFeature = firstNonEmpty(details.BusinessFeature, extraField(bi, opts.BusinessFeatureField))
 	ri.RequestCategory = firstNonEmpty(details.RequestCategory, extraField(bi, opts.RequestCategoryField))
 	ri.Product = firstNonEmpty(details.Product, extraField(bi, opts.ProductField))
+	ri.PlannedDevEffort = strings.TrimSpace(details.PlannedDevEffort)
+	ri.PlannedQAEffort = strings.TrimSpace(details.PlannedQAEffort)
+	ri.DoneEffort = strings.TrimSpace(details.ActualEffort)
+	plannedTotal := strings.TrimSpace(details.TotalEffort)
+	if plannedTotal == "" && (ri.PlannedDevEffort != "" || ri.PlannedQAEffort != "") {
+		dev, devOK := ParseEffortNumber(ri.PlannedDevEffort)
+		qa, qaOK := ParseEffortNumber(ri.PlannedQAEffort)
+		if devOK || qaOK {
+			plannedTotal = formatEffortNumber(dev + qa)
+		}
+	}
+	ri.PlannedEffort = plannedTotal
+	if planned, ok := ParseEffortNumber(plannedTotal); ok {
+		if done, doneOK := ParseEffortNumber(ri.DoneEffort); doneOK {
+			ri.EffortDelta = formatEffortDelta(planned - done)
+		}
+	}
 	return ri
+}
+
+// ParseEffortNumber extracts an effort value such as "28", "28h", "45m",
+// "7h 30m" or "12.5 hours" as hours. Non-numeric/empty values are ignored.
+func ParseEffortNumber(raw string) (float64, bool) {
+	s := strings.TrimSpace(strings.ReplaceAll(raw, ",", ""))
+	if s == "" {
+		return 0, false
+	}
+	start, end := -1, -1
+	for i, r := range s {
+		isDigit := r >= '0' && r <= '9'
+		if start < 0 {
+			if isDigit {
+				start = i
+				end = i + 1
+			} else if r == '-' || r == '+' || r == '.' {
+				start = i
+			}
+			continue
+		}
+		if isDigit || r == '.' {
+			end = i + 1
+			continue
+		}
+		break
+	}
+	if start < 0 || end <= start {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(s[start:end], 64)
+	if err != nil {
+		return 0, false
+	}
+	rest := strings.ToLower(strings.TrimSpace(s[end:]))
+	switch {
+	case strings.HasPrefix(rest, "m"):
+		return v / 60, true
+	case strings.HasPrefix(rest, "d"):
+		return v * 8, true
+	case strings.HasPrefix(rest, "h"):
+		rest = strings.TrimSpace(rest[1:])
+		rest = strings.TrimPrefix(rest, "r")
+		rest = strings.TrimPrefix(rest, "s")
+		rest = strings.TrimSpace(rest)
+		if mStart, mEnd := leadingNumberBounds(rest); mStart >= 0 && mEnd > mStart {
+			if strings.HasPrefix(strings.TrimSpace(rest[mEnd:]), "m") {
+				if minutes, err := strconv.ParseFloat(rest[mStart:mEnd], 64); err == nil {
+					v += minutes / 60
+				}
+			}
+		}
+	}
+	return v, true
+}
+
+func leadingNumberBounds(s string) (start, end int) {
+	start, end = -1, -1
+	for i, r := range s {
+		isDigit := r >= '0' && r <= '9'
+		if start < 0 {
+			if isDigit {
+				start = i
+				end = i + 1
+			} else if r == '-' || r == '+' || r == '.' {
+				start = i
+			}
+			continue
+		}
+		if isDigit || r == '.' {
+			end = i + 1
+			continue
+		}
+		break
+	}
+	return start, end
+}
+
+func formatEffortNumber(v float64) string {
+	s := strconv.FormatFloat(v, 'f', 2, 64)
+	s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	if s == "" || s == "-0" {
+		s = "0"
+	}
+	return s
+}
+
+func formatEffortDelta(v float64) string {
+	s := formatEffortNumber(v)
+	if v > 0 {
+		return "+" + s
+	}
+	return s
 }
 
 func buildIssueRow(bi BoardIssue, details IssueDetails, today time.Time, baseURL string, opts Options) ReportIssue {

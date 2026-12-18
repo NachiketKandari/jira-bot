@@ -23,6 +23,10 @@ type IssueFieldIDs struct {
 	BusinessFeature    string
 	RequestCategory    string
 	Product            string
+	PlannedDevEffort   string
+	PlannedQAEffort    string
+	TotalEffort        string
+	ActualEffort       string
 }
 
 // IssueDetails is the data extracted from the per-issue AjaxIssueAction
@@ -44,6 +48,10 @@ type IssueDetails struct {
 	BusinessFeature    string
 	RequestCategory    string
 	Product            string
+	PlannedDevEffort   string
+	PlannedQAEffort    string
+	TotalEffort        string
+	ActualEffort       string
 }
 
 type issueRaw struct {
@@ -158,6 +166,30 @@ func ParseIssueDetailsWithFields(data []byte, fields IssueFieldIDs) (IssueDetail
 	}
 	if field := strings.TrimSpace(fields.Product); field != "" {
 		details.Product = extractElementText(detailsHTML, field+"-val")
+	}
+	if field := strings.TrimSpace(fields.PlannedDevEffort); field != "" {
+		details.PlannedDevEffort = extractElementText(detailsHTML, field+"-val")
+	}
+	if field := strings.TrimSpace(fields.PlannedQAEffort); field != "" {
+		details.PlannedQAEffort = extractElementText(detailsHTML, field+"-val")
+	}
+	if field := strings.TrimSpace(fields.TotalEffort); field != "" {
+		details.TotalEffort = extractElementText(detailsHTML, field+"-val")
+	}
+	if field := strings.TrimSpace(fields.ActualEffort); field != "" {
+		details.ActualEffort = extractElementText(detailsHTML, field+"-val")
+	}
+	if details.ActualEffort == "" {
+		timeHTML := panelHTMLByID(raw.Panels.RightPanels, "timetrackingmodule")
+		if timeHTML == "" {
+			timeHTML = panelHTMLByID(raw.Panels.LeftPanels, "timetrackingmodule")
+		}
+		if timeHTML != "" {
+			spent := extractElementText(timeHTML, "tt_single_values_spent")
+			if spent != "" && !strings.EqualFold(spent, "Not Specified") && spent != "—" {
+				details.ActualEffort = spent
+			}
+		}
 	}
 	details.IssueType = extractElementText(detailsHTML, "type-val")
 	details.Priority = extractElementText(detailsHTML, "priority-val")

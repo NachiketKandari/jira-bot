@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,21 +29,27 @@ func Render(r *uat.Report) ([]byte, error) {
 }
 
 var pageTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
-	"orDash":            orDash,
-	"sourceLabel":       sourceLabel,
-	"deltaText":         deltaText,
-	"formatTime":        formatTime,
-	"summaryLabel":      summaryLabel,
-	"developerName":     developerName,
-	"dimensionValue":    dimensionValue,
-	"assigneeOptions":   assigneeOptions,
-	"filterGroups":      filterGroups,
-	"statusColumns":     statusColumns,
-	"developerCounts":   developerCounts,
-	"searchText":        searchText,
-	"failureSearchText": failureSearchText,
-	"jiraLink":          jiraLink,
-	"failureData":       failureData,
+	"orDash":                orDash,
+	"sourceLabel":           sourceLabel,
+	"deltaText":             deltaText,
+	"formatTime":            formatTime,
+	"summaryLabel":          summaryLabel,
+	"developerName":         developerName,
+	"dimensionValue":        dimensionValue,
+	"assigneeOptions":       assigneeOptions,
+	"filterGroups":          filterGroups,
+	"statusColumns":         statusColumns,
+	"caseBuckets":           caseBuckets,
+	"caseKey":               caseKeyForStatus,
+	"developerCounts":       developerCounts,
+	"averageDelta":          averageDelta,
+	"effortSummary":         effortSummary,
+	"developerEffortCounts": developerEffortCounts,
+	"effortNumber":          effortNumber,
+	"searchText":            searchText,
+	"failureSearchText":     failureSearchText,
+	"jiraLink":              jiraLink,
+	"failureData":           failureData,
 }).Parse(pageHTML))
 
 type failureView struct {
@@ -128,53 +135,131 @@ type filterGroup struct {
 	Options []assigneeOption
 }
 
-type developerCount struct {
-	Value  string
-	Label  string
-	Total  int
-	Counts map[string]int
+type caseBucket struct {
+	Key   string
+	Label string
+	Count int
 }
 
-// statusColumns returns the ordered workflow status columns for the developer
-// case breakdown, matching the status breakdown table.
-func statusColumns(r *uat.Report) []string {
+var knownCaseBuckets = []caseBucket{
+	{Key: "new", Label: "New (Not Accepted)"},
+	{Key: "accepted", Label: "Accepted (Not In Development)"},
+	{Key: "in_development", Label: "In Development"},
+	{Key: "in_testing", Label: "In Testing"},
+	{Key: "infosec", Label: "InfoSec"},
+	{Key: "in_uat", Label: "In UAT"},
+	{Key: "uat_wait", Label: "UAT Wait"},
+	{Key: "uat_sign_off", Label: "UAT Sign-Off"},
+	{Key: "dev_hold", Label: "Dev Hold"},
+	{Key: "done", Label: "Done"},
+	{Key: "rejected", Label: "Rejected"},
+	{Key: "confirmed_reject", Label: "Confirmed Reject"},
+}
+
+func normalizeStatusName(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(s)), " "))
+}
+
+var knownStatusKeys = map[string]string{
+	"new":              "new",
+	"accepted":         "accepted",
+	"in development":   "in_development",
+	"in testing":       "in_testing",
+	"infosec":          "infosec",
+	"in uat":           "in_uat",
+	"uat wait":         "uat_wait",
+	"uat sign off":     "uat_sign_off",
+	"dev hold":         "dev_hold",
+	"done":             "done",
+	"rejected":         "rejected",
+	"confirmed reject": "confirmed_reject",
+}
+
+// caseKeyForStatus maps a Jira status onto a stable case bucket key, including
+// explicit buckets for New (not accepted) and Accepted (not in development).
+func caseKeyForStatus(status string) string {
+	normalized := normalizeStatusName(status)
+	if normalized == "" {
+		return "other:unknown"
+	}
+	if key, ok := knownStatusKeys[normalized]; ok {
+		return key
+	}
+	return "other:" + normalized
+}
+
+// caseBuckets returns the case overview counts in a stable workflow order.
+// Known buckets (including New/Accepted) are always present when there are
+// issues; unknown statuses found in the report are appended.
+func caseBuckets(r *uat.Report) []caseBucket {
 	if r == nil {
 		return nil
 	}
-	if len(r.StatusCounts) > 0 {
-		out := make([]string, 0, len(r.StatusCounts))
-		for _, sc := range r.StatusCounts {
-			out = append(out, sc.Status)
-		}
-		return out
+	issues := universe(r)
+	if len(issues) == 0 {
+		return nil
 	}
 	counts := map[string]int{}
-	for _, issue := range universe(r) {
-		counts[dimensionValue(issue.Status)]++
-	}
-	type pair struct {
-		status string
-		count  int
-	}
-	pairs := make([]pair, 0, len(counts))
-	for status, count := range counts {
-		pairs = append(pairs, pair{status: status, count: count})
-	}
-	sort.SliceStable(pairs, func(i, j int) bool {
-		if pairs[i].count != pairs[j].count {
-			return pairs[i].count > pairs[j].count
+	unknownLabels := map[string]string{}
+	for _, issue := range issues {
+		key := caseKeyForStatus(issue.Status)
+		counts[key]++
+		if strings.HasPrefix(key, "other:") {
+			label := strings.TrimSpace(issue.Status)
+			if label == "" {
+				label = "Unknown"
+			}
+			unknownLabels[key] = label
 		}
-		return strings.ToLower(pairs[i].status) < strings.ToLower(pairs[j].status)
+	}
+	out := make([]caseBucket, 0, len(knownCaseBuckets)+len(unknownLabels))
+	for _, known := range knownCaseBuckets {
+		b := known
+		b.Count = counts[b.Key]
+		out = append(out, b)
+	}
+	otherKeys := make([]string, 0, len(unknownLabels))
+	for key := range unknownLabels {
+		otherKeys = append(otherKeys, key)
+	}
+	sort.SliceStable(otherKeys, func(i, j int) bool {
+		if counts[otherKeys[i]] != counts[otherKeys[j]] {
+			return counts[otherKeys[i]] > counts[otherKeys[j]]
+		}
+		return unknownLabels[otherKeys[i]] < unknownLabels[otherKeys[j]]
 	})
-	out := make([]string, 0, len(pairs))
-	for _, p := range pairs {
-		out = append(out, p.status)
+	for _, key := range otherKeys {
+		out = append(out, caseBucket{Key: key, Label: unknownLabels[key], Count: counts[key]})
 	}
 	return out
 }
 
-// developerCounts builds per-team-member workflow case counts from the scoped
-// issue universe for the "Cases by Developer" breakdown.
+// statusColumns returns the ordered workflow case columns for the Cases by
+// Developer table and case overview.
+func statusColumns(r *uat.Report) []caseBucket {
+	return caseBuckets(r)
+}
+
+type developerCount struct {
+	Value      string
+	Label      string
+	Total      int
+	Counts     map[string]int
+	Overdue    int
+	DueToday   int
+	DeltaSum   int
+	DeltaCount int
+}
+
+func averageDelta(dc developerCount) string {
+	if dc.DeltaCount == 0 {
+		return "—"
+	}
+	return fmt.Sprintf("%+.1f d", float64(dc.DeltaSum)/float64(dc.DeltaCount))
+}
+
+// developerCounts builds per-team-member workflow case counts and UAT delta
+// stats from the scoped issue universe for the Cases by Developer breakdown.
 func developerCounts(r *uat.Report) []developerCount {
 	if r == nil {
 		return nil
@@ -202,7 +287,17 @@ func developerCounts(r *uat.Report) []developerCount {
 			idx = index[value]
 		}
 		out[idx].Total++
-		out[idx].Counts[dimensionValue(issue.Status)]++
+		out[idx].Counts[caseKeyForStatus(issue.Status)]++
+		if issue.HasEffective {
+			out[idx].DeltaSum += issue.DeltaDays
+			out[idx].DeltaCount++
+			switch {
+			case issue.DeltaDays < 0:
+				out[idx].Overdue++
+			case issue.DeltaDays == 0:
+				out[idx].DueToday++
+			}
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Total != out[j].Total {
@@ -225,13 +320,193 @@ func dimensionValue(s string) string {
 	return "—"
 }
 
+// parseReportNumber extracts an effort value as hours using the UAT effort parser.
+func parseReportNumber(raw string) (float64, bool) {
+	return uat.ParseEffortNumber(raw)
+}
+
+func formatReportNumber(v float64) string {
+	s := strconv.FormatFloat(v, 'f', 2, 64)
+	s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	if s == "" || s == "-0" {
+		s = "0"
+	}
+	return s
+}
+
+// effortNumber returns the normalized numeric value for HTML data attributes
+// so client-side summing does not have to parse units/commas.
+func effortNumber(raw string) string {
+	v, ok := parseReportNumber(raw)
+	if !ok {
+		return ""
+	}
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+type effortSummaryView struct {
+	PlannedDev string
+	PlannedQA  string
+	Planned    string
+	Done       string
+	Delta      string
+}
+
+func effortSummary(r *uat.Report) effortSummaryView {
+	out := effortSummaryView{PlannedDev: "—", PlannedQA: "—", Planned: "—", Done: "—", Delta: "—"}
+	if r == nil {
+		return out
+	}
+	var devSum, qaSum, plannedSum, doneSum float64
+	var devCount, qaCount, plannedCount, doneCount int
+	for _, issue := range universe(r) {
+		if v, ok := parseReportNumber(issue.PlannedDevEffort); ok {
+			devSum += v
+			devCount++
+		}
+		if v, ok := parseReportNumber(issue.PlannedQAEffort); ok {
+			qaSum += v
+			qaCount++
+		}
+		if v, ok := parseReportNumber(issue.PlannedEffort); ok {
+			plannedSum += v
+			plannedCount++
+		}
+		if v, ok := parseReportNumber(issue.DoneEffort); ok {
+			doneSum += v
+			doneCount++
+		}
+	}
+	if devCount > 0 {
+		out.PlannedDev = formatReportNumber(devSum)
+	}
+	if qaCount > 0 {
+		out.PlannedQA = formatReportNumber(qaSum)
+	}
+	if plannedCount > 0 {
+		out.Planned = formatReportNumber(plannedSum)
+	}
+	if doneCount > 0 {
+		out.Done = formatReportNumber(doneSum)
+	}
+	if plannedCount > 0 && doneCount > 0 {
+		delta := plannedSum - doneSum
+		if delta > 0 {
+			out.Delta = "+" + formatReportNumber(delta)
+		} else {
+			out.Delta = formatReportNumber(delta)
+		}
+	}
+	return out
+}
+
+type developerEffort struct {
+	Value      string
+	Label      string
+	Issues     int
+	PlannedDev string
+	PlannedQA  string
+	Planned    string
+	Done       string
+	Delta      string
+}
+
+func developerEffortCounts(r *uat.Report) []developerEffort {
+	if r == nil {
+		return nil
+	}
+	issues := universe(r)
+	if len(issues) == 0 {
+		return nil
+	}
+	type sums struct {
+		issues                                     int
+		dev, qa, planned, done                     float64
+		devCount, qaCount, plannedCount, doneCount int
+	}
+	var order []string
+	values := map[string]*sums{}
+	labels := map[string]string{}
+	for _, issue := range issues {
+		value := developerName(issue.AssigneeName, issue.Assignee)
+		if _, ok := values[value]; !ok {
+			order = append(order, value)
+			values[value] = &sums{}
+			labels[value] = value
+			if value == "—" {
+				labels[value] = "Unassigned"
+			}
+		}
+		s := values[value]
+		s.issues++
+		if v, ok := parseReportNumber(issue.PlannedDevEffort); ok {
+			s.dev += v
+			s.devCount++
+		}
+		if v, ok := parseReportNumber(issue.PlannedQAEffort); ok {
+			s.qa += v
+			s.qaCount++
+		}
+		if v, ok := parseReportNumber(issue.PlannedEffort); ok {
+			s.planned += v
+			s.plannedCount++
+		}
+		if v, ok := parseReportNumber(issue.DoneEffort); ok {
+			s.done += v
+			s.doneCount++
+		}
+	}
+	out := make([]developerEffort, 0, len(order))
+	for _, value := range order {
+		s := values[value]
+		row := developerEffort{
+			Value: value, Label: labels[value], Issues: s.issues,
+			PlannedDev: "—", PlannedQA: "—", Planned: "—", Done: "—", Delta: "—",
+		}
+		if s.devCount > 0 {
+			row.PlannedDev = formatReportNumber(s.dev)
+		}
+		if s.qaCount > 0 {
+			row.PlannedQA = formatReportNumber(s.qa)
+		}
+		if s.plannedCount > 0 {
+			row.Planned = formatReportNumber(s.planned)
+		}
+		if s.doneCount > 0 {
+			row.Done = formatReportNumber(s.done)
+		}
+		if s.plannedCount > 0 && s.doneCount > 0 {
+			delta := s.planned - s.done
+			if delta > 0 {
+				row.Delta = "+" + formatReportNumber(delta)
+			} else {
+				row.Delta = formatReportNumber(delta)
+			}
+		}
+		out = append(out, row)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Issues != out[j].Issues {
+			return out[i].Issues > out[j].Issues
+		}
+		li := strings.ToLower(out[i].Label)
+		lj := strings.ToLower(out[j].Label)
+		if li != lj {
+			return li < lj
+		}
+		return out[i].Value < out[j].Value
+	})
+	return out
+}
+
 // searchText returns every searchable field of an issue row. Row templates
 // include the same text in data-search so search matches identically in the
 // complete table and duplicated risk/InfoSec tables.
 func searchText(ri uat.ReportIssue) string {
 	parts := []string{
 		ri.Key, ri.Summary, ri.Status, developerName(ri.AssigneeName, ri.Assignee),
-		ri.IssueType, ri.Priority, ri.StoryPoints, ri.DeliveryTeam, ri.Epic,
+		ri.IssueType, ri.Priority, ri.StoryPoints, ri.PlannedDevEffort, ri.PlannedQAEffort,
+		ri.PlannedEffort, ri.DoneEffort, ri.EffortDelta, ri.DeliveryTeam, ri.Epic,
 		ri.PlannedUAT, ri.AmendedUAT, ri.ActualUAT, ri.EffectiveUAT, ri.EffectiveSource,
 		ri.InfoSecStatus, ri.InfoSecSignOffDate, ri.RequestCategory, ri.BusinessFeature,
 		ri.Product, strings.Join(ri.Notes, " "),

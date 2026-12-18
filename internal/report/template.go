@@ -66,6 +66,12 @@ h1 { margin: 0 0 8px; font-size: 24px; font-weight: 700; }
 .filter-count { color: var(--muted); font-size: 12px; }
 .filter-actions { margin-top: 8px; display: flex; gap: 6px; }
 .filter-actions button { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+.card-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 7px 9px; border: 1px dashed var(--border); border-radius: 5px; background: #fbfcfd; font-size: 12px; color: var(--muted); }
+.card-filter label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+.card-filter select, .card-filter button { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 4px; padding: 3px 7px; font-size: 12px; }
+.card-filter select:disabled { color: var(--muted); background: var(--grey-bg); }
+.card-filter button { cursor: pointer; }
+.card-filter button:hover { background: #f2f4f7; }
 tr[hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .print-only { display: none; }
@@ -152,8 +158,13 @@ details.report-section[open] > summary::after { transform: rotate(90deg); }
 }
 .section-body { margin-top: 10px; }
 .section-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.case-overview { margin-bottom: 18px; }
+.case-overview h3, .breakdown-grid h3, .developer-breakdown h3 { margin: 0 0 4px; font-size: 15px; }
+.case-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.case-card { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; background: #fbfcfd; }
+.case-label { color: var(--muted); font-size: 11px; font-weight: 600; }
+.case-count { font-size: 20px; font-weight: 700; margin-top: 2px; }
 .breakdown-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-.breakdown-grid h3, .developer-breakdown h3 { margin: 0 0 4px; font-size: 15px; }
 .developer-breakdown { margin-top: 18px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -205,7 +216,10 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 <main>
 {{$filters := filterGroups .}}
 {{$statusCols := statusColumns .}}
+{{$cases := caseBuckets .}}
 {{$devCounts := developerCounts .}}
+{{$effort := effortSummary .}}
+{{$effortDevs := developerEffortCounts .}}
 {{$hasContent := or $filters .AllIssues .UATMiss .DueToday .UATWindow .FutureUAT .NoUATDate .InfoSec .UATSignOff .FetchFailed}}
 <header class="page-header">
   <h1>{{.Title}}</h1>
@@ -260,23 +274,46 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 </header>
 
 <div class="cards" aria-label="Summary counts">
-  <div class="card total"><div class="label">All Scoped Issues</div><div class="count" data-count-section="all-issues">{{.Counts.Total}}</div></div>
+  <div class="card total"><div class="label">All Scoped Issues</div><div class="count" data-summary-section="all-issues">{{.Counts.Total}}</div></div>
   <div class="card total"><div class="label">In Development</div><div class="count" data-count-stage="in_development">{{.Counts.InDevelopment}}</div></div>
-  <div class="card miss"><div class="label">UAT Miss</div><div class="count" data-count-section="uat-miss">{{.Counts.UATMiss}}</div></div>
-  <div class="card today"><div class="label">Due Today</div><div class="count" data-count-section="due-today">{{.Counts.DueToday}}</div></div>
-  <div class="card window"><div class="label">UAT Window</div><div class="count" data-count-section="uat-window">{{.Counts.UATWindow}}</div></div>
-  <div class="card future"><div class="label">Future UAT</div><div class="count" data-count-section="future-uat">{{.Counts.FutureUAT}}</div></div>
-  <div class="card nodate"><div class="label">No UAT Date</div><div class="count" data-count-section="no-uat-date">{{.Counts.NoUATDate}}</div></div>
-  <div class="card infosec"><div class="label">InfoSec</div><div class="count" data-count-section="infosec">{{.Counts.InfoSec}}</div></div>
-  <div class="card signoff"><div class="label">UAT Sign-Off</div><div class="count" data-count-section="uat-sign-off">{{.Counts.UATSignOff}}</div></div>
-  <div class="card failed"><div class="label">Fetch Failed</div><div class="count" data-count-section="fetch-failed">{{.Counts.FetchFailed}}</div></div>
+  <div class="card miss"><div class="label">UAT Miss</div><div class="count" data-summary-section="uat-miss">{{.Counts.UATMiss}}</div></div>
+  <div class="card today"><div class="label">Due Today</div><div class="count" data-summary-section="due-today">{{.Counts.DueToday}}</div></div>
+  <div class="card window"><div class="label">UAT Window</div><div class="count" data-summary-section="uat-window">{{.Counts.UATWindow}}</div></div>
+  <div class="card future"><div class="label">Future UAT</div><div class="count" data-summary-section="future-uat">{{.Counts.FutureUAT}}</div></div>
+  <div class="card nodate"><div class="label">No UAT Date</div><div class="count" data-summary-section="no-uat-date">{{.Counts.NoUATDate}}</div></div>
+  <div class="card infosec"><div class="label">InfoSec</div><div class="count" data-summary-section="infosec">{{.Counts.InfoSec}}</div></div>
+  <div class="card signoff"><div class="label">UAT Sign-Off</div><div class="count" data-summary-section="uat-sign-off">{{.Counts.UATSignOff}}</div></div>
+  <div class="card failed"><div class="label">Fetch Failed</div><div class="count" data-summary-section="fetch-failed">{{.Counts.FetchFailed}}</div></div>
 </div>
 
-{{if or .StatusCounts .TeamCounts $devCounts}}
+{{if or .StatusCounts .TeamCounts $devCounts $cases}}
 <details class="report-section" id="breakdowns" open>
-  <summary><span class="section-heading"><span class="section-title">Manager Breakdown</span><span class="section-count">{{len .StatusCounts}} statuses · {{len .TeamCounts}} teams · {{len $devCounts}} developers</span></span></summary>
+  <summary><span class="section-heading"><span class="section-title">Manager Breakdown</span><span class="section-count">{{len $cases}} cases · {{len .TeamCounts}} teams · {{len $devCounts}} developers</span></span></summary>
   <div class="section-body">
-  <p class="section-note">All scoped issues grouped by workflow status, delivery team and developer. Counts follow the active filters.</p>
+  <p class="section-note">All scoped issues grouped by workflow status, case bucket, delivery team and developer. Counts follow the active filters.</p>
+  {{template "cardFilter" "breakdowns"}}
+  {{if $cases}}
+  <div class="case-overview">
+    <h3>Case Overview</h3>
+    <p class="section-note">Explicit case buckets including New (Not Accepted) and Accepted (Not In Development).</p>
+    <div class="case-cards" aria-label="Case overview">
+      {{range $cases}}
+      <div class="case-card"><div class="case-label">{{.Label}}</div><div class="case-count" data-count-case="{{.Key}}">{{.Count}}</div></div>
+      {{end}}
+    </div>
+  </div>
+  <div class="effort-summary">
+    <h3>Planned vs Done Work</h3>
+    <p class="section-note">Planned dev/QA/total effort compared with actual/done effort when configured on Jira.</p>
+    <div class="case-cards" aria-label="Planned versus done effort">
+      <div class="case-card"><div class="case-label">Planned Dev Hours</div><div class="case-count" data-effort-sum="dev">{{$effort.PlannedDev}}</div></div>
+      <div class="case-card"><div class="case-label">Planned QA Hours</div><div class="case-count" data-effort-sum="qa">{{$effort.PlannedQA}}</div></div>
+      <div class="case-card"><div class="case-label">Planned Total Hours</div><div class="case-count" data-effort-sum="planned">{{$effort.Planned}}</div></div>
+      <div class="case-card"><div class="case-label">Done Hours</div><div class="case-count" data-effort-sum="done">{{$effort.Done}}</div></div>
+      <div class="case-card"><div class="case-label">Hours Δ (Planned - Done)</div><div class="case-count" data-effort-sum="delta">{{$effort.Delta}}</div></div>
+    </div>
+  </div>
+  {{end}}
   <div class="breakdown-grid">
     {{if .StatusCounts}}
     <div>
@@ -316,20 +353,47 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     </div>
     {{end}}
   </div>
+  {{if $effortDevs}}
+  <div class="developer-breakdown">
+    <h3>Planned vs Done by Developer</h3>
+    <p class="section-note">Per team member effort totals. Dashes mean the effort fields are empty or not configured on Jira.</p>
+    <div class="table-wrap">
+    <table class="summary-table">
+      <thead><tr><th scope="col">Developer</th><th scope="col">Issues</th><th scope="col">Planned Dev Hours</th><th scope="col">Planned QA Hours</th><th scope="col">Planned Total Hours</th><th scope="col">Done Hours</th><th scope="col">Hours Δ</th></tr></thead>
+      <tbody>
+        {{range $effortDevs}}
+        <tr>
+          <td>{{.Label}}</td>
+          <td data-dev-effort-issues="{{.Value}}">{{.Issues}}</td>
+          <td data-dev-effort-dev="{{.Value}}">{{.PlannedDev}}</td>
+          <td data-dev-effort-qa="{{.Value}}">{{.PlannedQA}}</td>
+          <td data-dev-effort-planned="{{.Value}}">{{.Planned}}</td>
+          <td data-dev-effort-done="{{.Value}}">{{.Done}}</td>
+          <td data-dev-effort-delta="{{.Value}}">{{.Delta}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {{end}}
   {{if and $devCounts $statusCols}}
   <div class="developer-breakdown">
     <h3>Cases by Developer</h3>
-    <p class="section-note">Per team member issue counts by workflow status, including New (not yet accepted), Accepted (not yet in development), In Development, testing, UAT, hold and closed cases.</p>
+    <p class="section-note">Per team member issue counts by case bucket, including New (not yet accepted), Accepted (not yet in development), In Development, testing, UAT, hold and closed cases, plus UAT delta summaries.</p>
     <div class="table-wrap">
     <table class="summary-table">
-      <thead><tr><th scope="col">Developer</th><th scope="col">Total</th>{{range $statusCols}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+      <thead><tr><th scope="col">Developer</th><th scope="col">Total</th>{{range $statusCols}}<th scope="col">{{.Label}}</th>{{end}}<th scope="col">Overdue UAT</th><th scope="col">Due Today</th><th scope="col">Avg Δ UAT (days)</th></tr></thead>
       <tbody>
         {{range $devCounts}}
         {{$dev := .}}
         <tr>
           <td>{{.Label}}</td>
           <td data-dev-total="{{.Value}}">{{.Total}}</td>
-          {{range $statusCols}}<td data-dev-count="{{$dev.Value}}" data-dev-status="{{.}}">{{index $dev.Counts .}}</td>{{end}}
+          {{range $statusCols}}<td data-dev-count="{{$dev.Value}}" data-dev-bucket="{{.Key}}">{{index $dev.Counts .Key}}</td>{{end}}
+          <td data-dev-overdue="{{.Value}}">{{.Overdue}}</td>
+          <td data-dev-due="{{.Value}}">{{.DueToday}}</td>
+          <td data-dev-avg-delta="{{.Value}}">{{averageDelta .}}</td>
         </tr>
         {{end}}
       </tbody>
@@ -345,6 +409,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">All Scoped Issues</span><span class="section-count" data-count-section="all-issues">{{.Counts.Total}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">Complete manager view: every scoped issue across statuses, teams, UAT dates and workflows.</p>
+  {{template "cardFilter" "all-issues"}}
   {{template "allIssuesTable" .AllIssues}}
   </div>
 </details>
@@ -353,6 +418,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">UAT Miss</span><span class="section-count" data-count-section="uat-miss">{{.Counts.UATMiss}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">Effective UAT date already passed while In Development. In Development issues checked: {{.Counts.InDevelopment}}.</p>
+  {{template "cardFilter" "uat-miss"}}
   {{template "issueTable" .UATMiss}}
   </div>
 </details>
@@ -361,6 +427,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">Going to be UAT miss — Due Today</span><span class="section-count" data-count-section="due-today">{{.Counts.DueToday}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">Effective UAT date is today while the issue is still In Development.</p>
+  {{template "cardFilter" "due-today"}}
   {{template "issueTable" .DueToday}}
   </div>
 </details>
@@ -369,6 +436,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">Going to be UAT miss — UAT Window (tomorrow / weekend + Monday)</span><span class="section-count" data-count-section="uat-window">{{.Counts.UATWindow}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">Effective UAT date falls inside the lookahead window: {{.WindowLabel}}.</p>
+  {{template "cardFilter" "uat-window"}}
   {{template "issueTable" .UATWindow}}
   </div>
 </details>
@@ -377,6 +445,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">Future UAT (In Development)</span><span class="section-count" data-count-section="future-uat">{{.Counts.FutureUAT}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">In Development issues whose effective UAT date is beyond the lookahead window.</p>
+  {{template "cardFilter" "future-uat"}}
   {{template "issueTable" .FutureUAT}}
   </div>
 </details>
@@ -385,6 +454,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">No UAT Date (In Development)</span><span class="section-count" data-count-section="no-uat-date">{{.Counts.NoUATDate}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">In Development issues with no valid planned or amended UAT date.</p>
+  {{template "cardFilter" "no-uat-date"}}
   {{template "issueTable" .NoUATDate}}
   </div>
 </details>
@@ -393,6 +463,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">InfoSec — Sign-off Required</span><span class="section-count" data-count-section="infosec">{{.Counts.InfoSec}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">All InfoSec issues enriched with developer, delivery team, UAT dates, InfoSec status and sign-off date.</p>
+  {{template "cardFilter" "infosec"}}
   {{template "boardTable" .InfoSec}}
   </div>
 </details>
@@ -401,6 +472,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <summary><span class="section-heading"><span class="section-title">UAT Sign-Off</span><span class="section-count" data-count-section="uat-sign-off">{{.Counts.UATSignOff}}</span></span></summary>
   <div class="section-body">
   <p class="section-note">All UAT Sign-Off issues enriched with developer, delivery team, UAT dates, InfoSec status and sign-off date.</p>
+  {{template "cardFilter" "uat-sign-off"}}
   {{template "boardTable" .UATSignOff}}
   </div>
 </details>
@@ -413,6 +485,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   {{else}}
   <p class="section-note">Per-issue details were fetched and parsed for all tracked issues.</p>
   {{end}}
+  {{template "cardFilter" "fetch-failed"}}
   {{template "failureTable" (failureData $.BaseURL .FetchFailed)}}
   </div>
 </details>
@@ -450,13 +523,74 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     });
   }
 
-  var panel = document.getElementById('report-filters');
-  if (!panel) return;
-  var checkboxes = Array.prototype.slice.call(document.querySelectorAll('.filter-checkbox'));
-  if (!checkboxes.length) return;
-  panel.hidden = false;
   var rows = Array.prototype.slice.call(document.querySelectorAll('tr[data-assignee]'));
   var allRows = Array.prototype.slice.call(document.querySelectorAll('#all-issues tbody tr[data-assignee]'));
+  var cardFilterState = {};
+
+  sections.forEach(function (section) {
+    if (!section.id) return;
+    Array.prototype.slice.call(section.querySelectorAll('tbody tr[data-assignee]')).forEach(function (row) {
+      row.setAttribute('data-card-section', section.id);
+    });
+  });
+
+  function cardRows(sectionId) {
+    if (sectionId === 'breakdowns') return allRows;
+    return rows.filter(function (row) {
+      return row.getAttribute('data-card-section') === sectionId;
+    });
+  }
+
+  function refreshCardValues(dimSelect, valueSelect, sectionId) {
+    if (!valueSelect) return;
+    valueSelect.innerHTML = '';
+    var allOption = document.createElement('option');
+    allOption.value = '';
+    allOption.textContent = 'All';
+    valueSelect.appendChild(allOption);
+    if (!dimSelect || !dimSelect.value) {
+      valueSelect.disabled = true;
+      cardFilterState[sectionId] = null;
+      return;
+    }
+    valueSelect.disabled = false;
+    var seen = Object.create(null);
+    var values = [];
+    cardRows(sectionId).forEach(function (row) {
+      var value = row.getAttribute('data-' + dimSelect.value) || '';
+      if (!seen[value]) {
+        seen[value] = true;
+        values.push(value);
+      }
+    });
+    values.sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); });
+    values.forEach(function (value) {
+      var option = document.createElement('option');
+      option.value = value;
+      option.textContent = value === '—'
+        ? (dimSelect.value === 'assignee' ? 'Unassigned' : 'Not set')
+        : value;
+      valueSelect.appendChild(option);
+    });
+    cardFilterState[sectionId] = { dimension: dimSelect.value, value: '' };
+  }
+
+  function globallyVisible(row) {
+    return row.getAttribute('data-global-show') === '1';
+  }
+
+  function breakdownVisible(row) {
+    if (!globallyVisible(row)) return false;
+    var state = cardFilterState['breakdowns'];
+    if (state && state.dimension && state.value) {
+      return (row.getAttribute('data-' + state.dimension) || '') === state.value;
+    }
+    return true;
+  }
+
+  var panel = document.getElementById('report-filters');
+  var checkboxes = Array.prototype.slice.call(document.querySelectorAll('.filter-checkbox'));
+  if (panel && checkboxes.length) panel.hidden = false;
   var search = document.getElementById('filter-search');
   var printSummary = document.getElementById('filter-print-summary');
   var resultCount = document.getElementById('filter-result-count');
@@ -513,19 +647,25 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     if (lowerQuery) filtered = true;
 
     rows.forEach(function (row) {
-      var show = true;
+      var globalShow = true;
       for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
         if (!active[key]) continue;
         var value = row.getAttribute('data-' + key) || '';
         if (!active[key][value]) {
-          show = false;
+          globalShow = false;
           break;
         }
       }
-      if (show && lowerQuery) {
+      if (globalShow && lowerQuery) {
         var haystack = (row.getAttribute('data-search') || row.textContent || '').toLowerCase();
-        if (haystack.indexOf(lowerQuery) === -1) show = false;
+        if (haystack.indexOf(lowerQuery) === -1) globalShow = false;
+      }
+      row.setAttribute('data-global-show', globalShow ? '1' : '0');
+      var show = globalShow;
+      var cardState = cardFilterState[row.getAttribute('data-card-section')];
+      if (show && cardState && cardState.dimension && cardState.value) {
+        if ((row.getAttribute('data-' + cardState.dimension) || '') !== cardState.value) show = false;
       }
       row.hidden = !show;
     });
@@ -550,11 +690,29 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       var count = section ? section.querySelectorAll('tbody tr[data-assignee]:not([hidden])').length : 0;
       el.textContent = String(count);
     });
+    document.querySelectorAll('[data-summary-section]').forEach(function (el) {
+      var section = document.getElementById(el.getAttribute('data-summary-section'));
+      var count = 0;
+      if (section) {
+        Array.prototype.slice.call(section.querySelectorAll('tbody tr[data-assignee]')).forEach(function (row) {
+          if (globallyVisible(row)) count++;
+        });
+      }
+      el.textContent = String(count);
+    });
     document.querySelectorAll('[data-count-status]').forEach(function (el) {
       var status = el.getAttribute('data-count-status');
       var count = 0;
       allRows.forEach(function (row) {
-        if (!row.hidden && row.getAttribute('data-status') === status) count++;
+        if (breakdownVisible(row) && row.getAttribute('data-status') === status) count++;
+      });
+      el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-count-case]').forEach(function (el) {
+      var bucket = el.getAttribute('data-count-case');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (breakdownVisible(row) && row.getAttribute('data-case') === bucket) count++;
       });
       el.textContent = String(count);
     });
@@ -562,7 +720,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       var stage = el.getAttribute('data-count-stage');
       var count = 0;
       allRows.forEach(function (row) {
-        if (!row.hidden && row.getAttribute('data-stage') === stage) count++;
+        if (globallyVisible(row) && row.getAttribute('data-stage') === stage) count++;
       });
       el.textContent = String(count);
     });
@@ -571,17 +729,17 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       var stage = el.getAttribute('data-team-stage');
       var count = 0;
       allRows.forEach(function (row) {
-        if (row.hidden || row.getAttribute('data-team') !== team) return;
+        if (!breakdownVisible(row) || row.getAttribute('data-team') !== team) return;
         if (stage === 'total' || row.getAttribute('data-stage') === stage) count++;
       });
       el.textContent = String(count);
     });
     document.querySelectorAll('[data-dev-count]').forEach(function (el) {
       var dev = el.getAttribute('data-dev-count');
-      var status = el.getAttribute('data-dev-status');
+      var bucket = el.getAttribute('data-dev-bucket');
       var count = 0;
       allRows.forEach(function (row) {
-        if (!row.hidden && row.getAttribute('data-assignee') === dev && row.getAttribute('data-status') === status) count++;
+        if (breakdownVisible(row) && row.getAttribute('data-assignee') === dev && row.getAttribute('data-case') === bucket) count++;
       });
       el.textContent = String(count);
     });
@@ -589,9 +747,123 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       var dev = el.getAttribute('data-dev-total');
       var count = 0;
       allRows.forEach(function (row) {
-        if (!row.hidden && row.getAttribute('data-assignee') === dev) count++;
+        if (breakdownVisible(row) && row.getAttribute('data-assignee') === dev) count++;
       });
       el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-dev-overdue]').forEach(function (el) {
+      var dev = el.getAttribute('data-dev-overdue');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (!breakdownVisible(row) || row.getAttribute('data-assignee') !== dev) return;
+        var delta = row.getAttribute('data-delta-days');
+        if (delta !== '' && delta !== null && parseInt(delta, 10) < 0) count++;
+      });
+      el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-dev-due]').forEach(function (el) {
+      var dev = el.getAttribute('data-dev-due');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (!breakdownVisible(row) || row.getAttribute('data-assignee') !== dev) return;
+        var delta = row.getAttribute('data-delta-days');
+        if (delta !== '' && delta !== null && parseInt(delta, 10) === 0) count++;
+      });
+      el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-dev-avg-delta]').forEach(function (el) {
+      var dev = el.getAttribute('data-dev-avg-delta');
+      var sum = 0;
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (!breakdownVisible(row) || row.getAttribute('data-assignee') !== dev) return;
+        var delta = row.getAttribute('data-delta-days');
+        if (delta === '' || delta === null) return;
+        var n = parseInt(delta, 10);
+        if (isNaN(n)) return;
+        sum += n;
+        count++;
+      });
+      if (!count) {
+        el.textContent = '—';
+      } else {
+        var avg = sum / count;
+        el.textContent = (avg >= 0 ? '+' : '') + avg.toFixed(1) + ' d';
+      }
+    });
+    function sumRowAttribute(filterFn, attr) {
+      var sum = 0;
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (!filterFn(row)) return;
+        var raw = row.getAttribute(attr);
+        if (raw === null || raw === '') return;
+        var n = parseFloat(raw);
+        if (isNaN(n)) return;
+        sum += n;
+        count++;
+      });
+      return { sum: sum, count: count };
+    }
+    function formatEffortValue(v, signed) {
+      var rounded = Math.round(v * 100) / 100;
+      if (rounded === 0) return '0';
+      var text = String(rounded);
+      if (signed && rounded > 0) text = '+' + text;
+      return text;
+    }
+    var effortSums = {
+      dev: sumRowAttribute(breakdownVisible, 'data-planned-dev'),
+      qa: sumRowAttribute(breakdownVisible, 'data-planned-qa'),
+      planned: sumRowAttribute(breakdownVisible, 'data-planned-effort'),
+      done: sumRowAttribute(breakdownVisible, 'data-done-effort')
+    };
+    document.querySelectorAll('[data-effort-sum]').forEach(function (el) {
+      var key = el.getAttribute('data-effort-sum');
+      if (key === 'delta') {
+        if (effortSums.planned.count > 0 && effortSums.done.count > 0) {
+          el.textContent = formatEffortValue(effortSums.planned.sum - effortSums.done.sum, true);
+        } else {
+          el.textContent = '—';
+        }
+        return;
+      }
+      var result = effortSums[key];
+      el.textContent = result && result.count > 0 ? formatEffortValue(result.sum, false) : '—';
+    });
+    function updateDevEffortCells(cellAttr, rowAttr, signed) {
+      document.querySelectorAll('[' + cellAttr + ']').forEach(function (el) {
+        var dev = el.getAttribute(cellAttr);
+        var result = sumRowAttribute(function (row) {
+          return breakdownVisible(row) && row.getAttribute('data-assignee') === dev;
+        }, rowAttr);
+        el.textContent = result.count > 0 ? formatEffortValue(result.sum, signed) : '—';
+      });
+    }
+    updateDevEffortCells('data-dev-effort-dev', 'data-planned-dev', false);
+    updateDevEffortCells('data-dev-effort-qa', 'data-planned-qa', false);
+    updateDevEffortCells('data-dev-effort-planned', 'data-planned-effort', false);
+    updateDevEffortCells('data-dev-effort-done', 'data-done-effort', false);
+    document.querySelectorAll('[data-dev-effort-issues]').forEach(function (el) {
+      var dev = el.getAttribute('data-dev-effort-issues');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (breakdownVisible(row) && row.getAttribute('data-assignee') === dev) count++;
+      });
+      el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-dev-effort-delta]').forEach(function (el) {
+      var dev = el.getAttribute('data-dev-effort-delta');
+      var match = function (row) {
+        return breakdownVisible(row) && row.getAttribute('data-assignee') === dev;
+      };
+      var planned = sumRowAttribute(match, 'data-planned-effort');
+      var done = sumRowAttribute(match, 'data-done-effort');
+      if (planned.count > 0 && done.count > 0) {
+        el.textContent = formatEffortValue(planned.sum - done.sum, true);
+      } else {
+        el.textContent = '—';
+      }
     });
     document.querySelectorAll('table').forEach(function (table) {
       var tbody = table.querySelector('tbody');
@@ -616,6 +888,32 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       }
     });
   }
+
+  document.querySelectorAll('.card-filter-dimension').forEach(function (dimSelect) {
+    var sectionId = dimSelect.getAttribute('data-card-dimension');
+    var valueSelect = document.querySelector('.card-filter-value[data-card-value="' + sectionId + '"]');
+    var resetBtn = document.querySelector('.card-filter-reset[data-card-reset="' + sectionId + '"]');
+    dimSelect.addEventListener('change', function () {
+      refreshCardValues(dimSelect, valueSelect, sectionId);
+      applyFilters();
+    });
+    if (valueSelect) {
+      valueSelect.addEventListener('change', function () {
+        cardFilterState[sectionId] = dimSelect.value
+          ? { dimension: dimSelect.value, value: valueSelect.value }
+          : null;
+        applyFilters();
+      });
+    }
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        dimSelect.value = '';
+        refreshCardValues(dimSelect, valueSelect, sectionId);
+        applyFilters();
+      });
+    }
+    refreshCardValues(dimSelect, valueSelect, sectionId);
+  });
 
   checkboxes.forEach(function (box) { box.addEventListener('change', applyFilters); });
   document.querySelectorAll('[data-filter-action]').forEach(function (button) {
@@ -643,8 +941,26 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 {{end}}
 </body>
 </html>
-{{define "rowAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-search="{{searchText .}}"{{end}}
-{{define "failureAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-search="{{failureSearchText .}}"{{end}}
+{{define "cardFilter"}}
+<div class="card-filter" data-card-filter="{{.}}">
+  <label class="card-filter-label">Filter this card:
+    <select class="card-filter-dimension" data-card-dimension="{{.}}" aria-label="Filter {{.}} by dimension">
+      <option value="">Overall</option>
+      <option value="assignee">Developer</option>
+      <option value="team">Delivery Team</option>
+      <option value="status">Status</option>
+      <option value="type">Issue Type</option>
+      <option value="priority">Priority</option>
+    </select>
+  </label>
+  <select class="card-filter-value" data-card-value="{{.}}" aria-label="Filter {{.}} value" disabled>
+    <option value="">All</option>
+  </select>
+  <button type="button" class="card-filter-reset" data-card-reset="{{.}}">Reset card filter</button>
+</div>
+{{end}}
+{{define "rowAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-case="{{caseKey .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-planned-dev="{{effortNumber .PlannedDevEffort}}" data-planned-qa="{{effortNumber .PlannedQAEffort}}" data-planned-effort="{{effortNumber .PlannedEffort}}" data-done-effort="{{effortNumber .DoneEffort}}" data-delta-days="{{if .HasEffective}}{{.DeltaDays}}{{end}}" data-search="{{searchText .}}"{{end}}
+{{define "failureAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-case="{{caseKey .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-planned-dev="" data-planned-qa="" data-planned-effort="" data-done-effort="" data-delta-days="" data-search="{{failureSearchText .}}"{{end}}
 {{define "effectiveCell"}}
         {{if .HasEffective}}{{.EffectiveUAT}}{{if .EffectiveSource}} <span class="badge badge-{{.EffectiveSource}}">{{sourceLabel .EffectiveSource}}</span>{{end}}{{else}}—{{end}}
         {{if .Notes}}<div class="notes">{{range .Notes}}<span class="note-item">{{.}}</span>{{end}}</div>{{end}}
@@ -662,6 +978,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Issue Type</th>
       <th scope="col">Priority</th>
       <th scope="col">Story Points</th>
+      <th scope="col">Planned Hours</th>
+      <th scope="col">Done Hours</th>
+      <th scope="col">Hours Δ</th>
       <th scope="col">Delivery Team</th>
       <th scope="col">Epic</th>
       <th scope="col">Planned UAT</th>
@@ -687,6 +1006,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <td>{{orDash .IssueType}}</td>
       <td>{{orDash .Priority}}</td>
       <td>{{orDash .StoryPoints}}</td>
+      <td class="date">{{orDash .PlannedEffort}}</td>
+      <td class="date">{{orDash .DoneEffort}}</td>
+      <td class="date">{{orDash .EffortDelta}}</td>
       <td>{{orDash .DeliveryTeam}}</td>
       <td>{{orDash .Epic}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>
@@ -702,7 +1024,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="19">None</td></tr>
+    <tr><td class="empty" colspan="22">None</td></tr>
     {{end}}
   </tbody>
 </table>
@@ -718,6 +1040,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Developer</th>
       <th scope="col">Issue Type</th>
       <th scope="col">Priority</th>
+      <th scope="col">Planned Hours</th>
+      <th scope="col">Done Hours</th>
+      <th scope="col">Hours Δ</th>
       <th scope="col">Delivery Team</th>
       <th scope="col">Status</th>
       <th scope="col">Planned UAT</th>
@@ -736,6 +1061,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
       <td>{{orDash .IssueType}}</td>
       <td>{{orDash .Priority}}</td>
+      <td class="date">{{orDash .PlannedEffort}}</td>
+      <td class="date">{{orDash .DoneEffort}}</td>
+      <td class="date">{{orDash .EffortDelta}}</td>
       <td>{{orDash .DeliveryTeam}}</td>
       <td>{{.Status}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>
@@ -746,7 +1074,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="12">None</td></tr>
+    <tr><td class="empty" colspan="15">None</td></tr>
     {{end}}
   </tbody>
 </table>
@@ -762,6 +1090,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Developer</th>
       <th scope="col">Issue Type</th>
       <th scope="col">Priority</th>
+      <th scope="col">Planned Hours</th>
+      <th scope="col">Done Hours</th>
+      <th scope="col">Hours Δ</th>
       <th scope="col">Delivery Team</th>
       <th scope="col">Status</th>
       <th scope="col">Planned UAT</th>
@@ -781,6 +1112,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
       <td>{{orDash .IssueType}}</td>
       <td>{{orDash .Priority}}</td>
+      <td class="date">{{orDash .PlannedEffort}}</td>
+      <td class="date">{{orDash .DoneEffort}}</td>
+      <td class="date">{{orDash .EffortDelta}}</td>
       <td>{{orDash .DeliveryTeam}}</td>
       <td>{{.Status}}</td>
       <td class="date">{{orDash .PlannedUAT}}</td>
@@ -792,7 +1126,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="13">None</td></tr>
+    <tr><td class="empty" colspan="16">None</td></tr>
     {{end}}
   </tbody>
 </table>

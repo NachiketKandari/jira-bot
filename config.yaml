@@ -119,6 +119,12 @@ uat:
     business_feature: customfield_10338
     request_category: customfield_10409
     product: ""              # set if the Product field exists on the issue screen
+    planned_dev_effort: customfield_10411   # Planned Dev Efforts
+    planned_qa_effort: customfield_10412    # Planned QA Efforts
+    total_effort: customfield_10500         # Total Efforts
+    # Optional field for actual/done effort (hours). When empty, Done Hours
+    # falls back to Jira timetracking Time Spent for each issue.
+    actual_effort: ""
   # Ticket scope. mode must be one of:
   #   manager    - full board (no quick filter): every delivery team, every
   #                workflow status and my issues are included for a team-wide

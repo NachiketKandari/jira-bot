@@ -98,26 +98,31 @@ func sampleReport() *uat.Report {
 		},
 		AllIssues: []uat.ReportIssue{
 			{
-				Key:             "MRW-99",
-				Summary:         `<script>alert("xss")</script> overdue issue`,
-				AssigneeName:    "Alice <dev>",
-				Status:          "In Development",
-				Stage:           "in_development",
-				IssueType:       "Story",
-				Priority:        "High",
-				StoryPoints:     "8",
-				DeliveryTeam:    "MF New",
-				Epic:            "EPIC-1",
-				BusinessFeature: "MF",
-				RequestCategory: "Technical Improvements",
-				Product:         "MF-FI",
-				PlannedUAT:      "2026-12-10",
-				EffectiveUAT:    "2026-12-10",
-				EffectiveSource: "planned",
-				HasEffective:    true,
-				DeltaDays:       -7,
-				JiraURL:         "https://jira.example.test/browse/MRW-99",
-				Notes:           []string{`invalid <b>raw</b> date`},
+				Key:              "MRW-99",
+				Summary:          `<script>alert("xss")</script> overdue issue`,
+				AssigneeName:     "Alice <dev>",
+				Status:           "In Development",
+				Stage:            "in_development",
+				IssueType:        "Story",
+				Priority:         "High",
+				StoryPoints:      "8",
+				PlannedDevEffort: "16",
+				PlannedQAEffort:  "8",
+				PlannedEffort:    "24",
+				DoneEffort:       "10",
+				EffortDelta:      "+14",
+				DeliveryTeam:     "MF New",
+				Epic:             "EPIC-1",
+				BusinessFeature:  "MF",
+				RequestCategory:  "Technical Improvements",
+				Product:          "MF-FI",
+				PlannedUAT:       "2026-12-10",
+				EffectiveUAT:     "2026-12-10",
+				EffectiveSource:  "planned",
+				HasEffective:     true,
+				DeltaDays:        -7,
+				JiraURL:          "https://jira.example.test/browse/MRW-99",
+				Notes:            []string{`invalid <b>raw</b> date`},
 			},
 			{
 				Key:          "MRW-107",
@@ -234,8 +239,39 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		"Manager Breakdown",
 		"Status Breakdown",
 		"Delivery Team Breakdown",
+		"Case Overview",
+		"New (Not Accepted)",
+		"Accepted (Not In Development)",
+		"Planned vs Done Work",
+		"Planned Dev Hours",
+		"Planned Total Hours",
+		"Done Hours",
+		"Hours Δ (Planned - Done)",
+		"Planned vs Done by Developer",
+		"Planned Hours",
+		`data-effort-sum="dev"`,
+		`data-effort-sum="planned"`,
+		`data-dev-effort-dev="Alice &lt;dev&gt;"`,
+		`data-dev-effort-planned="Alice &lt;dev&gt;"`,
+		`data-card-dimension="breakdowns"`,
+		`data-summary-section="uat-miss"`,
+		"Reset card filter",
+		"Showing",
 		"Cases by Developer",
-		"Per team member issue counts by workflow status",
+		"Per team member issue counts by case bucket",
+		"Overdue UAT",
+		"Avg Δ UAT (days)",
+		`data-count-case="new"`,
+		`data-count-case="accepted"`,
+		`data-dev-bucket="new"`,
+		`data-dev-bucket="accepted"`,
+		`data-dev-overdue="Alice &lt;dev&gt;"`,
+		`data-dev-avg-delta="Alice &lt;dev&gt;"`,
+		"Filter this card:",
+		`data-card-dimension="all-issues"`,
+		`data-card-reset="uat-miss"`,
+		"document.querySelectorAll('.card-filter-dimension')",
+		"data-global-show",
 		`<details class="report-section" id="all-issues" open>`,
 		`<details class="report-section" id="breakdowns" open>`,
 		`<details class="report-section" id="uat-miss" open>`,
@@ -246,7 +282,7 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`data-filter-status="assignee"`,
 		`data-dev-total="Alice &lt;dev&gt;"`,
 		`data-dev-count="Alice &lt;dev&gt;"`,
-		`data-dev-status="In Development"`,
+		`data-dev-bucket="in_development"`,
 		"beforeprint",
 		"InfoSec Status",
 		`<th scope="col">Key</th>`,
@@ -339,6 +375,9 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 			t.Errorf("rendered report contains unescaped/forbidden %q", bad)
 		}
 	}
+	if got := strings.Count(html, `class="card-filter"`); got != 10 {
+		t.Errorf("localized card filter count = %d, want 10", got)
+	}
 	if !strings.Contains(html, "&lt;script&gt;alert") {
 		t.Error("expected escaped script tag from summary")
 	}
@@ -429,45 +468,121 @@ func TestDeveloperCountsAndStatusColumns(t *testing.T) {
 			{Status: "New", Count: 1},
 		},
 		AllIssues: []uat.ReportIssue{
-			{AssigneeName: "Bob", Status: "In Development"},
+			{AssigneeName: "Bob", Status: "In Development", HasEffective: true, DeltaDays: -2},
 			{AssigneeName: "Bob", Status: "New"},
-			{AssigneeName: "Alice", Status: "In Development"},
-			{Status: "Accepted"},
+			{AssigneeName: "Alice", Status: "In Development", HasEffective: true, DeltaDays: 0},
+			{Status: "Accepted", HasEffective: true, DeltaDays: 3},
 		},
 	}
 	cols := statusColumns(r)
-	if len(cols) != 3 || cols[0] != "In Development" || cols[1] != "Accepted" || cols[2] != "New" {
-		t.Fatalf("statusColumns = %v", cols)
+	if len(cols) != len(knownCaseBuckets) {
+		t.Fatalf("statusColumns len = %d, want %d", len(cols), len(knownCaseBuckets))
 	}
+	byKey := map[string]caseBucket{}
+	for _, col := range cols {
+		byKey[col.Key] = col
+	}
+	if byKey["new"].Label != "New (Not Accepted)" || byKey["new"].Count != 1 {
+		t.Errorf("new bucket = %+v", byKey["new"])
+	}
+	if byKey["accepted"].Label != "Accepted (Not In Development)" || byKey["accepted"].Count != 1 {
+		t.Errorf("accepted bucket = %+v", byKey["accepted"])
+	}
+	if byKey["in_development"].Count != 2 {
+		t.Errorf("in_development bucket = %+v", byKey["in_development"])
+	}
+
 	devs := developerCounts(r)
 	if len(devs) != 3 {
 		t.Fatalf("developerCounts = %+v, want 3 developers", devs)
 	}
 	if devs[0].Value != "Bob" || devs[0].Label != "Bob" || devs[0].Total != 2 ||
-		devs[0].Counts["In Development"] != 1 || devs[0].Counts["New"] != 1 {
+		devs[0].Counts["in_development"] != 1 || devs[0].Counts["new"] != 1 ||
+		devs[0].Overdue != 1 || devs[0].DueToday != 0 || devs[0].DeltaCount != 1 || devs[0].DeltaSum != -2 {
 		t.Errorf("first developer count = %+v", devs[0])
 	}
-	if devs[1].Value != "Alice" || devs[1].Total != 1 || devs[1].Counts["In Development"] != 1 {
+	if devs[0].Label != "Bob" || averageDelta(devs[0]) != "-2.0 d" {
+		t.Errorf("bob averageDelta = %q", averageDelta(devs[0]))
+	}
+	if devs[1].Value != "Alice" || devs[1].Total != 1 || devs[1].Counts["in_development"] != 1 ||
+		devs[1].DueToday != 1 || averageDelta(devs[1]) != "+0.0 d" {
 		t.Errorf("second developer count = %+v", devs[1])
 	}
-	if devs[2].Value != "—" || devs[2].Label != "Unassigned" || devs[2].Counts["Accepted"] != 1 {
+	if devs[2].Value != "—" || devs[2].Label != "Unassigned" || devs[2].Counts["accepted"] != 1 ||
+		devs[2].DeltaCount != 1 || devs[2].DeltaSum != 3 {
 		t.Errorf("unassigned developer count = %+v", devs[2])
 	}
 
-	// Fallback status columns when StatusCounts is absent.
+	// Unknown statuses append as explicit buckets and case keys are stable.
 	fallback := &uat.Report{AllIssues: []uat.ReportIssue{
 		{AssigneeName: "Alice", Status: "New"},
-		{AssigneeName: "Alice", Status: "Accepted"},
+		{AssigneeName: "Alice", Status: "Custom Review"},
 	}}
 	fcols := statusColumns(fallback)
-	if len(fcols) != 2 || fcols[0] != "Accepted" || fcols[1] != "New" {
-		t.Errorf("fallback statusColumns = %v, want sorted [Accepted New]", fcols)
+	if len(fcols) != len(knownCaseBuckets)+1 || fcols[len(knownCaseBuckets)].Label != "Custom Review" ||
+		fcols[len(knownCaseBuckets)].Key != "other:custom review" {
+		t.Errorf("fallback statusColumns = %+v", fcols)
+	}
+	if got := caseKeyForStatus("  in   development "); got != "in_development" {
+		t.Errorf("caseKeyForStatus normalization = %q", got)
 	}
 	if got := statusColumns(nil); got != nil {
 		t.Errorf("nil statusColumns = %v", got)
 	}
 	if got := developerCounts(nil); got != nil {
 		t.Errorf("nil developerCounts = %v", got)
+	}
+	if got := caseBuckets(nil); got != nil {
+		t.Errorf("nil caseBuckets = %v", got)
+	}
+}
+
+func TestEffortSummaryAndDeveloperEffort(t *testing.T) {
+	r := &uat.Report{AllIssues: []uat.ReportIssue{
+		{AssigneeName: "Alice", PlannedDevEffort: "16h", PlannedQAEffort: "4", PlannedEffort: "20", DoneEffort: "12.5"},
+		{AssigneeName: "Alice", PlannedDevEffort: "4", PlannedQAEffort: "", PlannedEffort: "", DoneEffort: "2"},
+		{AssigneeName: "Bob", PlannedDevEffort: "10", PlannedQAEffort: "2", PlannedEffort: "12"},
+		{Status: "New"},
+	}}
+	sum := effortSummary(r)
+	if sum.PlannedDev != "30" || sum.PlannedQA != "6" || sum.Planned != "32" || sum.Done != "14.5" || sum.Delta != "+17.5" {
+		t.Fatalf("effortSummary = %+v", sum)
+	}
+	devs := developerEffortCounts(r)
+	if len(devs) != 3 {
+		t.Fatalf("developerEffortCounts = %+v", devs)
+	}
+	if devs[0].Label != "Alice" || devs[0].Issues != 2 || devs[0].PlannedDev != "20" || devs[0].PlannedQA != "4" ||
+		devs[0].Planned != "20" || devs[0].Done != "14.5" || devs[0].Delta != "+5.5" {
+		t.Errorf("Alice effort = %+v", devs[0])
+	}
+	if devs[1].Label != "Bob" || devs[1].Issues != 1 || devs[1].PlannedDev != "10" || devs[1].PlannedQA != "2" ||
+		devs[1].Planned != "12" || devs[1].Done != "—" || devs[1].Delta != "—" {
+		t.Errorf("Bob effort = %+v", devs[1])
+	}
+	if devs[2].Label != "Unassigned" || devs[2].Planned != "—" {
+		t.Errorf("unassigned effort = %+v", devs[2])
+	}
+	if got := effortSummary(nil); got.Planned != "—" || got.Delta != "—" {
+		t.Errorf("nil effortSummary = %+v", got)
+	}
+	if got := developerEffortCounts(nil); got != nil {
+		t.Errorf("nil developerEffortCounts = %+v", got)
+	}
+	if v, ok := parseReportNumber("1,234.50 hrs"); !ok || v != 1234.5 {
+		t.Errorf("parseReportNumber = %v, %v", v, ok)
+	}
+	if _, ok := parseReportNumber("n/a"); ok {
+		t.Error("parseReportNumber should reject non-numeric")
+	}
+	if got := effortNumber("16h"); got != "16" {
+		t.Errorf("effortNumber(16h) = %q", got)
+	}
+	if got := effortNumber("1,234.5"); got != "1234.5" {
+		t.Errorf("effortNumber(1,234.5) = %q", got)
+	}
+	if got := effortNumber("n/a"); got != "" {
+		t.Errorf("effortNumber(n/a) = %q", got)
 	}
 }
 
@@ -500,7 +615,7 @@ func TestRenderEmptyStates(t *testing.T) {
 	if got := strings.Count(html, ">None<"); got < 9 {
 		t.Errorf("expected at least 9 empty state rows, got %d", got)
 	}
-	for _, colspan := range []string{`colspan="19"`, `colspan="12"`, `colspan="13"`, `colspan="6"`} {
+	for _, colspan := range []string{`colspan="22"`, `colspan="15"`, `colspan="16"`, `colspan="6"`} {
 		if !strings.Contains(html, colspan) {
 			t.Errorf("empty report missing %s", colspan)
 		}

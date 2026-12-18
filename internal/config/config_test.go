@@ -38,7 +38,10 @@ func TestLoadShippedConfig(t *testing.T) {
 		t.Fatalf("ccb filter config = %q / %q", cfg.CCB.FilterID, cfg.CCB.YStatType)
 	}
 	if cfg.UAT.Fields.PlannedUAT != "customfield_10415" || cfg.UAT.Fields.AmendedUAT != "customfield_10416" ||
-		cfg.UAT.Fields.InfoSecStatus != "customfield_10435" {
+		cfg.UAT.Fields.InfoSecStatus != "customfield_10435" ||
+		cfg.UAT.Fields.PlannedDevEffort != "customfield_10411" ||
+		cfg.UAT.Fields.PlannedQAEffort != "customfield_10412" ||
+		cfg.UAT.Fields.TotalEffort != "customfield_10500" || cfg.UAT.Fields.ActualEffort != "" {
 		t.Fatalf("uat field ids = %+v", cfg.UAT.Fields)
 	}
 	if cfg.UAT.Scope.Mode != UATScopeModeManager || cfg.UAT.Scope.QuickFilters.OnlyMyIssues != "95" {
@@ -106,6 +109,11 @@ func TestLoadValidation(t *testing.T) {
 			name: "malformed infosec signoff date field id",
 			body: "uat:\n  fields:\n    infosec_signoff_date: soon\n",
 			want: "infosec_signoff_date",
+		},
+		{
+			name: "malformed actual effort field id",
+			body: "uat:\n  fields:\n    actual_effort: soon\n",
+			want: "actual_effort",
 		},
 		{
 			name: "unknown scope mode",
