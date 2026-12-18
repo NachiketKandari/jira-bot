@@ -155,6 +155,74 @@ tr[hidden] { display: none !important; }
 }
 .warnings strong { display: block; margin-bottom: 4px; }
 .warnings ul { margin: 0; padding-left: 20px; }
+.sprint-overview {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-xs);
+}
+.sprint-overview-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; margin-bottom: 10px; }
+.sprint-overview-head h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; text-wrap: balance; }
+.sprint-overview-head .section-note { margin: 0; }
+.sprint-reset {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  min-height: 30px;
+  cursor: pointer;
+  font-size: 12px;
+  box-shadow: var(--shadow-xs);
+  transition-property: background-color, border-color, transform;
+  transition-duration: 140ms;
+  transition-timing-function: ease-out;
+}
+.sprint-reset:hover { background: var(--grey-bg); border-color: var(--border-strong); }
+.sprint-reset:active { transform: scale(0.97); }
+.sprint-timeline { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; }
+.sprint-card {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  scroll-snap-align: start;
+  transition-property: transform, border-color, background-color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+.sprint-card:hover { transform: translateY(-1px); border-color: var(--border-strong); background: var(--card); box-shadow: var(--shadow-sm); }
+.sprint-card:active { transform: scale(0.99); }
+.sprint-card[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-bg); box-shadow: 0 0 0 2px rgba(23, 92, 211, 0.12); }
+.sprint-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sprint-name { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sprint-state { flex: 0 0 auto; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.35; }
+.sprint-state-active { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+.sprint-state-closed { background: var(--grey-bg); color: var(--grey); border-color: var(--border); }
+.sprint-state-future { background: var(--purple-bg); color: var(--purple); border-color: #d9d6fe; }
+.sprint-state-other { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-border); }
+.sprint-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sprint-count strong { margin-right: 4px; color: var(--text); font-size: 22px; font-weight: 700; line-height: 1.1; }
+.sprint-dates { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sprint-progress-row { display: flex; align-items: center; gap: 8px; margin-top: 1px; }
+.sprint-progress { flex: 1; height: 5px; border-radius: 999px; background: #e4e9f0; overflow: hidden; }
+.sprint-progress span { display: block; height: 100%; border-radius: 999px; background: var(--blue); }
+.sprint-card-active .sprint-progress span { background: var(--green); }
+.sprint-progress-label { color: var(--muted); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sprint-card-nosprint .sprint-name { color: var(--muted); }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
@@ -274,6 +342,7 @@ thead th { background: #f6f8fb; font-size: 10.5px; font-weight: 700; text-transf
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: #f4f8fd; }
 td.key { white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums; }
+td.sprint { white-space: nowrap; }
 td.summary { min-width: 220px; text-wrap: pretty; }
 td.date { white-space: nowrap; font-variant-numeric: tabular-nums; }
 td.delta { white-space: nowrap; }
@@ -313,6 +382,8 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
   body { padding: 12px 12px 28px; }
   header.page-header { padding: 16px; }
   .cards { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .sprint-overview { padding: 12px; }
+  .sprint-card { flex-basis: 200px; }
   .card { padding: 10px 12px; }
   .card .count { font-size: 24px; }
   .filter-search-row input { min-width: 0; width: 100%; }
@@ -327,7 +398,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
 }
 @media print {
   body { background: #fff; padding: 0; font-size: 10.5px; color: #000; }
-  .filter-panel, .view-controls, .card-filter, .view-hint { display: none; }
+  .filter-panel, .view-controls, .card-filter, .view-hint, .sprint-reset { display: none; }
   .print-only { display: inline; }
   main { max-width: none; }
   header.page-header, details.report-section, .card, .case-card { box-shadow: none; border-color: #999; break-inside: avoid; }
@@ -336,6 +407,8 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
   details.report-section > summary::after { display: none; }
   details.report-section > .section-body { display: block !important; }
   .table-wrap { overflow: visible; border-color: #999; }
+  .sprint-timeline { overflow: visible; flex-wrap: wrap; }
+  .sprint-card { box-shadow: none; break-inside: avoid; }
   tr { break-inside: avoid; }
   tbody tr:hover { background: transparent; }
   .effort-badge { border-color: #999; background: transparent !important; }
@@ -351,6 +424,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
 {{$devCounts := developerCounts .}}
 {{$effort := effortSummary .}}
 {{$effortDevs := developerEffortCounts .}}
+{{$today := .Today}}
 {{$hasContent := or $filters .AllIssues .UATMiss .DueToday .UATWindow .FutureUAT .NoUATDate .InfoSec .UATSignOff .FetchFailed}}
 <header class="page-header">
   <h1>{{.Title}}</h1>
@@ -404,6 +478,46 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
   </div>
   {{end}}
 </header>
+
+{{if .Sprints}}
+<section class="sprint-overview" id="sprint-overview" aria-label="Sprint calendar">
+  <div class="sprint-overview-head">
+    <div>
+      <h2>Sprint Calendar</h2>
+      <p class="section-note">All Jira sprints and issue counts. Click a sprint card to filter the dashboard by sprint.</p>
+    </div>
+    <button type="button" class="sprint-reset" data-sprint-all>Show all sprints</button>
+  </div>
+  <div class="sprint-timeline" role="list">
+    {{range .Sprints}}
+    <button type="button" class="sprint-card{{if eq .State "ACTIVE"}} sprint-card-active{{end}}" role="listitem" data-sprint-select="{{.Name}}" aria-pressed="false">
+      <span class="sprint-card-top">
+        <span class="sprint-name">{{.Name}}</span>
+        <span class="sprint-state sprint-state-{{sprintStateClass .State}}">{{sprintStateLabel .State}}</span>
+      </span>
+      <span class="sprint-count"><strong data-sprint-count="{{.Name}}">{{.IssueCount}}</strong> issues</span>
+      <span class="sprint-dates">{{sprintDateRange .}}</span>
+      {{if and .StartDate .EndDate}}
+      <span class="sprint-progress-row">
+        <span class="sprint-progress" role="progressbar" aria-label="{{.Name}} timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{sprintProgress . $today}}"><span style="width: {{sprintProgress . $today}}%"></span></span>
+        <span class="sprint-progress-label">{{sprintProgressLabel . $today}}</span>
+      </span>
+      {{end}}
+    </button>
+    {{end}}
+    {{if .NoSprintCount}}
+    <button type="button" class="sprint-card sprint-card-nosprint" role="listitem" data-sprint-select="—" aria-pressed="false">
+      <span class="sprint-card-top">
+        <span class="sprint-name">No sprint</span>
+        <span class="sprint-state sprint-state-other">Unassigned</span>
+      </span>
+      <span class="sprint-count"><strong data-sprint-count="—">{{.NoSprintCount}}</strong> issues</span>
+      <span class="sprint-dates">Not assigned to a sprint</span>
+    </button>
+    {{end}}
+  </div>
+</section>
+{{end}}
 
 <div class="cards" aria-label="Summary counts">
   <div class="card total"><div class="label">All Scoped Issues</div><div class="count" data-summary-section="all-issues">{{.Counts.Total}}</div></div>
@@ -700,7 +814,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       var option = document.createElement('option');
       option.value = value;
       option.textContent = value === '—'
-        ? (dimSelect.value === 'assignee' ? 'Unassigned' : 'Not set')
+        ? (dimSelect.value === 'assignee' ? 'Unassigned' : (dimSelect.value === 'sprint' ? 'No sprint' : 'Not set'))
         : value;
       valueSelect.appendChild(option);
     });
@@ -727,11 +841,12 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
   var printSummary = document.getElementById('filter-print-summary');
   var resultCount = document.getElementById('filter-result-count');
   var resetButton = document.getElementById('filter-reset');
-  var keys = ['assignee', 'team', 'status', 'type', 'priority', 'feature', 'category', 'product'];
+  var keys = ['assignee', 'team', 'status', 'sprint', 'type', 'priority', 'feature', 'category', 'product'];
   var groupLabels = {
     assignee: 'Developer',
     team: 'Delivery Team',
     status: 'Status',
+    sprint: 'Sprint',
     type: 'Issue Type',
     priority: 'Priority',
     feature: 'Business Feature',
@@ -780,20 +895,25 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
 
     rows.forEach(function (row) {
       var globalShow = true;
+      var sprintCardShow = true;
       for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
         if (!active[key]) continue;
         var value = row.getAttribute('data-' + key) || '';
         if (!active[key][value]) {
           globalShow = false;
-          break;
+          if (key !== 'sprint') sprintCardShow = false;
         }
       }
-      if (globalShow && lowerQuery) {
+      if (lowerQuery) {
         var haystack = (row.getAttribute('data-search') || row.textContent || '').toLowerCase();
-        if (haystack.indexOf(lowerQuery) === -1) globalShow = false;
+        if (haystack.indexOf(lowerQuery) === -1) {
+          globalShow = false;
+          sprintCardShow = false;
+        }
       }
       row.setAttribute('data-global-show', globalShow ? '1' : '0');
+      row.setAttribute('data-sprint-card-show', sprintCardShow ? '1' : '0');
       var show = globalShow;
       var cardState = cardFilterState[row.getAttribute('data-card-section')];
       if (show && cardState && cardState.dimension && cardState.value) {
@@ -816,6 +936,27 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       allRows.forEach(function (row) { if (!row.hidden) visibleScopeRows++; });
       resultCount.textContent = 'Showing ' + visibleScopeRows + ' of ' + allRows.length + ' issues';
     }
+    var sprintCheckboxes = groups['sprint'] || [];
+    var selectedSprints = [];
+    var allSprintsSelected = sprintCheckboxes.length > 0;
+    sprintCheckboxes.forEach(function (box) {
+      if (box.checked) selectedSprints.push(box.value);
+      else allSprintsSelected = false;
+    });
+    document.querySelectorAll('[data-sprint-select]').forEach(function (card) {
+      var value = card.getAttribute('data-sprint-select');
+      var selected = sprintCheckboxes.length > 0 && !allSprintsSelected &&
+        selectedSprints.length === 1 && selectedSprints[0] === value;
+      card.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-sprint-count]').forEach(function (el) {
+      var sprint = el.getAttribute('data-sprint-count');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (row.getAttribute('data-sprint-card-show') === '1' && (row.getAttribute('data-sprint') || '—') === sprint) count++;
+      });
+      el.textContent = String(count);
+    });
 
     document.querySelectorAll('[data-count-section]').forEach(function (el) {
       var section = document.getElementById(el.getAttribute('data-count-section'));
@@ -1100,6 +1241,26 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       applyFilters();
     });
   }
+  function setSprintFilter(value) {
+    var boxes = groups['sprint'] || [];
+    boxes.forEach(function (box) {
+      box.checked = !value || box.value === value;
+    });
+    applyFilters();
+  }
+  document.querySelectorAll('[data-sprint-select]').forEach(function (card) {
+    card.addEventListener('click', function () {
+      var value = card.getAttribute('data-sprint-select');
+      var boxes = groups['sprint'] || [];
+      var alreadyOnly = boxes.length > 0 && boxes.every(function (box) {
+        return box.checked === (box.value === value);
+      });
+      setSprintFilter(alreadyOnly ? '' : value);
+    });
+  });
+  document.querySelectorAll('[data-sprint-all]').forEach(function (button) {
+    button.addEventListener('click', function () { setSprintFilter(''); });
+  });
   applyFilters();
 })();
 </script>
@@ -1114,6 +1275,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       <option value="assignee">Developer</option>
       <option value="team">Delivery Team</option>
       <option value="status">Status</option>
+      <option value="sprint">Sprint</option>
       <option value="type">Issue Type</option>
       <option value="priority">Priority</option>
     </select>
@@ -1124,8 +1286,8 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
   <button type="button" class="card-filter-reset" data-card-reset="{{.}}">Reset card filter</button>
 </div>
 {{end}}
-{{define "rowAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-case="{{caseKey .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-planned-dev="{{effortNumber .PlannedDevEffort}}" data-planned-qa="{{effortNumber .PlannedQAEffort}}" data-planned-effort="{{effortNumber .PlannedEffort}}" data-done-effort="{{effortNumber .DoneEffort}}" data-delta-days="{{if .HasEffective}}{{.DeltaDays}}{{end}}" data-search="{{searchText .}}"{{end}}
-{{define "failureAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-case="{{caseKey .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-planned-dev="" data-planned-qa="" data-planned-effort="" data-done-effort="" data-delta-days="" data-search="{{failureSearchText .}}"{{end}}
+{{define "rowAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-sprint="{{dimensionValue .Sprint}}" data-case="{{caseKey .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-planned-dev="{{effortNumber .PlannedDevEffort}}" data-planned-qa="{{effortNumber .PlannedQAEffort}}" data-planned-effort="{{effortNumber .PlannedEffort}}" data-done-effort="{{effortNumber .DoneEffort}}" data-delta-days="{{if .HasEffective}}{{.DeltaDays}}{{end}}" data-search="{{searchText .}}"{{end}}
+{{define "failureAttrs"}}data-assignee="{{developerName .AssigneeName .Assignee}}" data-team="{{dimensionValue .DeliveryTeam}}" data-status="{{dimensionValue .Status}}" data-sprint="{{dimensionValue .Sprint}}" data-case="{{caseKey .Status}}" data-stage="{{.Stage}}" data-type="{{dimensionValue .IssueType}}" data-priority="{{dimensionValue .Priority}}" data-feature="{{dimensionValue .BusinessFeature}}" data-category="{{dimensionValue .RequestCategory}}" data-product="{{dimensionValue .Product}}" data-planned-dev="" data-planned-qa="" data-planned-effort="" data-done-effort="" data-delta-days="" data-search="{{failureSearchText .}}"{{end}}
 {{define "effectiveCell"}}
         {{if .HasEffective}}{{.EffectiveUAT}}{{if .EffectiveSource}} <span class="badge badge-{{.EffectiveSource}}">{{sourceLabel .EffectiveSource}}</span>{{end}}{{else}}—{{end}}
         {{if .Notes}}<div class="notes">{{range .Notes}}<span class="note-item">{{.}}</span>{{end}}</div>{{end}}
@@ -1141,6 +1303,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Summary</th>
       <th scope="col">Status</th>
       <th scope="col">Developer</th>
+      <th scope="col">Sprint</th>
       <th scope="col">Issue Type</th>
       <th scope="col">Priority</th>
       <th scope="col">Story Points</th>
@@ -1169,6 +1332,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       <td class="summary">{{if .Summary}}{{.Summary}}{{else}}—{{end}}</td>
       <td>{{orDash .Status}}</td>
       <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
+      <td class="sprint">{{sprintDisplay .Sprint}}</td>
       <td>{{orDash .IssueType}}</td>
       <td>{{orDash .Priority}}</td>
       <td>{{orDash .StoryPoints}}</td>
@@ -1190,7 +1354,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="22">None</td></tr>
+    <tr><td class="empty" colspan="23">None</td></tr>
     {{end}}
   </tbody>
 </table>
@@ -1204,6 +1368,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Key</th>
       <th scope="col">Summary</th>
       <th scope="col">Developer</th>
+      <th scope="col">Sprint</th>
       <th scope="col">Issue Type</th>
       <th scope="col">Priority</th>
       <th scope="col">Planned Hours</th>
@@ -1225,6 +1390,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       <td class="key"><a href="{{.JiraURL}}" target="_blank" rel="noopener noreferrer">{{.Key}}</a></td>
       <td class="summary">{{if .Summary}}{{.Summary}}{{else}}—{{end}}</td>
       <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
+      <td class="sprint">{{sprintDisplay .Sprint}}</td>
       <td>{{orDash .IssueType}}</td>
       <td>{{orDash .Priority}}</td>
       <td class="date">{{orDash .PlannedEffort}}</td>
@@ -1240,7 +1406,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="15">None</td></tr>
+    <tr><td class="empty" colspan="16">None</td></tr>
     {{end}}
   </tbody>
 </table>
@@ -1254,6 +1420,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       <th scope="col">Key</th>
       <th scope="col">Summary</th>
       <th scope="col">Developer</th>
+      <th scope="col">Sprint</th>
       <th scope="col">Issue Type</th>
       <th scope="col">Priority</th>
       <th scope="col">Planned Hours</th>
@@ -1276,6 +1443,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
       <td class="key"><a href="{{.JiraURL}}" target="_blank" rel="noopener noreferrer">{{.Key}}</a></td>
       <td class="summary">{{summaryLabel .Summary}}</td>
       <td class="assignee">{{developerName .AssigneeName .Assignee}}</td>
+      <td class="sprint">{{sprintDisplay .Sprint}}</td>
       <td>{{orDash .IssueType}}</td>
       <td>{{orDash .Priority}}</td>
       <td class="date">{{orDash .PlannedEffort}}</td>
@@ -1292,7 +1460,7 @@ footer { margin-top: 22px; color: var(--muted); font-size: 12px; text-align: cen
     </tr>
     {{end}}
     {{else}}
-    <tr><td class="empty" colspan="16">None</td></tr>
+    <tr><td class="empty" colspan="17">None</td></tr>
     {{end}}
   </tbody>
 </table>

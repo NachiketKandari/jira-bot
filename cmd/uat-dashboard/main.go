@@ -88,6 +88,7 @@ func run(cfgPath, outputOverride, nowFlag string) error {
 		PlannedQAEffortField:    cfg.UAT.Fields.PlannedQAEffort,
 		TotalEffortField:        cfg.UAT.Fields.TotalEffort,
 		ActualEffortField:       cfg.UAT.Fields.ActualEffort,
+		SprintField:             cfg.UAT.Fields.Sprint,
 		Scope:                   scope,
 		WeekendLookahead:        cfg.UAT.WeekendLookahead,
 		ReportTitle:             cfg.UAT.ReportTitle,

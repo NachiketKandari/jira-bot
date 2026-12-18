@@ -41,7 +41,8 @@ func TestLoadShippedConfig(t *testing.T) {
 		cfg.UAT.Fields.InfoSecStatus != "customfield_10435" ||
 		cfg.UAT.Fields.PlannedDevEffort != "customfield_10411" ||
 		cfg.UAT.Fields.PlannedQAEffort != "customfield_10412" ||
-		cfg.UAT.Fields.TotalEffort != "customfield_10500" || cfg.UAT.Fields.ActualEffort != "" {
+		cfg.UAT.Fields.TotalEffort != "customfield_10500" || cfg.UAT.Fields.ActualEffort != "" ||
+		cfg.UAT.Fields.Sprint != "customfield_10109" {
 		t.Fatalf("uat field ids = %+v", cfg.UAT.Fields)
 	}
 	if cfg.UAT.Scope.Mode != UATScopeModeManager || cfg.UAT.Scope.QuickFilters.OnlyMyIssues != "95" {

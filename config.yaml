@@ -125,6 +125,9 @@ uat:
     # Optional field for actual/done effort (hours). When empty, Done Hours
     # falls back to Jira timetracking Time Spent for each issue.
     actual_effort: ""
+    # Jira Sprint field. Combined with board sprint metadata to show the
+    # sprint calendar and sprint-wise filtering.
+    sprint: customfield_10109
   # Ticket scope. mode must be one of:
   #   manager    - full board (no quick filter): every delivery team, every
   #                workflow status and my issues are included for a team-wide

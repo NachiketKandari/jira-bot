@@ -157,6 +157,7 @@ func baseOptions(now time.Time) Options {
 		PlannedQAEffortField:    "customfield_10412",
 		TotalEffortField:        "customfield_10500",
 		ActualEffortField:       "customfield_10451",
+		SprintField:             "customfield_10109",
 		WeekendLookahead:        true,
 		FetchConcurrency:        4,
 	}
@@ -630,6 +631,92 @@ func TestBuildManagerIncludesAllStatusesTeamsAndFutureDates(t *testing.T) {
 		if findIssue(filtered.AllIssues, key) != nil {
 			t.Errorf("filtered AllIssues unexpectedly contains %s", key)
 		}
+	}
+}
+
+func TestBuildSprintMappingAndSummaries(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.FixedZone("IST", 19800))
+	board := []byte(`{
+	  "entityData": {"statuses": {
+	    "10202": {"statusName": "In Development"},
+	    "10106": {"statusName": "Done"}
+	  }},
+	  "sprints": [
+	    {"id": 1496, "sequence": 1496, "name": "Sprint 72", "state": "CLOSED",
+	     "startDate": "23/Nov/26 12:30 AM", "endDate": "06/Dec/26 11:30 PM", "issuesIds": [101]},
+	    {"id": 1497, "sequence": 1497, "name": "Sprint 73", "state": "ACTIVE",
+	     "startDate": "07/Dec/26 12:30 AM", "endDate": "20/Dec/26 11:30 PM", "issuesIds": [102, 103]},
+	    {"id": 1498, "sequence": 1498, "name": "Sprint 74", "state": "FUTURE", "issuesIds": []}
+	  ],
+	  "issues": [
+	    {"id": 101, "key": "MRW-101", "statusId": "10106", "summary": "Old done"},
+	    {"id": 102, "key": "MRW-102", "statusId": "10202", "summary": "Active board"},
+	    {"id": 103, "key": "MRW-103", "statusId": "10202", "summary": "Active detail only"},
+	    {"id": 104, "key": "MRW-104", "statusId": "10202", "summary": "Issue sprint field"},
+	    {"id": 105, "key": "MRW-105", "statusId": "10202", "summary": "No sprint"}
+	  ]
+	}`)
+	src := newFakeSource(board)
+	add := func(key, status, sprint string) {
+		dates := `<span id="customfield_10415-val"><time datetime="2026-12-18">d</time></span>`
+		details := ""
+		if sprint != "" {
+			details = `<div id="customfield_10109-val">` + sprint + `</div>`
+		}
+		src.issues[key] = makeIssueJSONPanels(key, "S", status, dates, details, "")
+	}
+	add("MRW-101", "Done", "")
+	add("MRW-102", "In Development", "Sprint 72")
+	add("MRW-103", "In Development", "")
+	add("MRW-104", "In Development", "Sprint 71")
+	add("MRW-105", "In Development", "")
+
+	report, err := Build(context.Background(), src, baseOptions(now))
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	wantSprints := map[string]string{
+		"MRW-101": "Sprint 72",
+		"MRW-102": "Sprint 73",
+		"MRW-103": "Sprint 73",
+		"MRW-104": "Sprint 71",
+		"MRW-105": "",
+	}
+	for key, want := range wantSprints {
+		issue := findIssue(report.AllIssues, key)
+		if issue == nil {
+			t.Fatalf("missing issue %s", key)
+		}
+		if issue.Sprint != want {
+			t.Errorf("%s Sprint = %q, want %q", key, issue.Sprint, want)
+		}
+	}
+	if len(report.Sprints) != 4 {
+		t.Fatalf("Sprints = %+v, want 4 sprint summaries", report.Sprints)
+	}
+	byName := map[string]SprintSummary{}
+	for _, sprint := range report.Sprints {
+		byName[sprint.Name] = sprint
+	}
+	if got := byName["Sprint 72"]; got.State != "CLOSED" || got.StartDate != "2026-11-23" ||
+		got.EndDate != "2026-12-06" || got.IssueCount != 1 {
+		t.Errorf("Sprint 72 summary = %+v", got)
+	}
+	if got := byName["Sprint 73"]; got.State != "ACTIVE" || got.StartDate != "2026-12-07" ||
+		got.EndDate != "2026-12-20" || got.IssueCount != 2 {
+		t.Errorf("Sprint 73 summary = %+v", got)
+	}
+	if got := byName["Sprint 74"]; got.State != "FUTURE" || got.IssueCount != 0 {
+		t.Errorf("Sprint 74 summary = %+v", got)
+	}
+	if got := byName["Sprint 71"]; got.State != "" || got.IssueCount != 1 || got.StartDate != "" {
+		t.Errorf("Sprint 71 summary = %+v", got)
+	}
+	if report.Sprints[0].Name != "Sprint 72" || report.Sprints[1].Name != "Sprint 73" {
+		t.Errorf("dated sprints should be chronological: %+v", report.Sprints)
+	}
+	if report.NoSprintCount != 1 {
+		t.Errorf("NoSprintCount = %d, want 1", report.NoSprintCount)
 	}
 }
 

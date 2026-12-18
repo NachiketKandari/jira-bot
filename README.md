@@ -126,6 +126,12 @@ go run ./cmd/uat-dashboard -config config.yaml
   **Expand all sections / Collapse all sections** controls. The dashboard uses
   a polished card/table layout with clear hierarchy, responsive breakpoints,
   keyboard focus states, print styling, and orange overdone-effort callouts.
+- A **Sprint Calendar** panel at the top shows every sprint found in the Jira
+  board response and issue Sprint fields (`uat.fields.sprint`, default
+  `customfield_10109`): sprint name, state, date range, progress/day position,
+  issue count, and a **No sprint** bucket. Clicking a sprint card filters the
+  whole dashboard to that sprint; **Show all sprints** clears it. Sprint is
+  also a global/local filter dimension and a column in every issue table.
 - Every issue card has a **localized card filter**: choose Overall or a
   dimension (Developer, Delivery Team, Status, Issue Type, Priority) and a
   value to filter only that card; its header badge and empty state update
@@ -173,6 +179,7 @@ manager and MF modes.
 - `mail.endpoint`, `mail.api_key`, and `mail.payload` (fill in the `docType`
   and all eight `jsonPayload` values for your gateway).
 - `uat.fields.*` (defaults match the captured field ids, including planned dev/
-  QA/total effort; set `actual_effort` and `infosec_signoff_date` if those
-  fields exist on your Jira screen), `uat.scope.mode`, `uat.scope.*`,
-  `uat.selected_project_key`, and `uat.report_title`.
+  QA/total effort and Sprint `customfield_10109`; set `actual_effort` and
+  `infosec_signoff_date` if those fields exist on your Jira screen),
+  `uat.scope.mode`, `uat.scope.*`, `uat.selected_project_key`, and
+  `uat.report_title`.

@@ -132,6 +132,7 @@ func TestParseIssueDetailsWithDimensionFields(t *testing.T) {
 	  <div id="customfield_10412-val"> 4 </div>
 	  <div id="customfield_10500-val"> 32 </div>
 	  <div id="customfield_10450-val"> 12.5 </div>
+	  <div id="customfield_10109-val"> Sprint 73 </div>
 	</div>`
 	peopleHTML := `<div id="assignee-val"><span id="issue_summary_assignee_12345" rel="12345">Test User</span></div>
 	<span data-id="issue_summary_assignee_decoy">Decoy</span>`
@@ -151,15 +152,20 @@ func TestParseIssueDetailsWithDimensionFields(t *testing.T) {
 		PlannedQAEffort:    "customfield_10412",
 		TotalEffort:        "customfield_10500",
 		ActualEffort:       "customfield_10450",
+		Sprint:             "customfield_10109",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.IssueType != "Story" || got.Priority != "High" || got.DeliveryTeam != "MF New" || got.BusinessFeature != "MF" ||
 		got.RequestCategory != "Technical Improvements" || got.InfoSecStatus != "Required-Pending" ||
-		got.AssigneeID != "12345" || got.AssigneeName != "Test User" ||
+		got.AssigneeID != "12345" || got.AssigneeName != "Test User" || got.Sprint != "Sprint 73" ||
 		got.PlannedDevEffort != "28" || got.PlannedQAEffort != "4" || got.TotalEffort != "32" || got.ActualEffort != "12.5" {
 		t.Fatalf("unexpected details: %+v", got)
+	}
+	emptySprintData := makeIssueJSON("MRW-1", "S", "In Development", "", `<div id="customfield_10109-val">None</div>`)
+	if got, err := ParseIssueDetailsWithFields(emptySprintData, IssueFieldIDs{Sprint: "customfield_10109"}); err != nil || got.Sprint != "" {
+		t.Fatalf("empty sprint field = %+v, %v", got, err)
 	}
 	if got.PlannedUAT != "2026-06-22" || got.ActualUAT != "2026-10-24" || got.InfoSecSignOffDate != "2026-10-20" {
 		t.Fatalf("dates = planned %q actual %q signoff %q", got.PlannedUAT, got.ActualUAT, got.InfoSecSignOffDate)

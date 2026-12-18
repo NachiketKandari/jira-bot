@@ -158,6 +158,7 @@ type UATFields struct {
 	PlannedQAEffort    string `yaml:"planned_qa_effort"`
 	TotalEffort        string `yaml:"total_effort"`
 	ActualEffort       string `yaml:"actual_effort"`
+	Sprint             string `yaml:"sprint"`
 }
 
 // CCB evaluation modes.
@@ -269,6 +270,7 @@ func Default() *Config {
 				PlannedDevEffort: "customfield_10411",
 				PlannedQAEffort:  "customfield_10412",
 				TotalEffort:      "customfield_10500",
+				Sprint:           "customfield_10109",
 			},
 			Scope: UATScope{
 				Mode:         UATScopeModeManager,
@@ -368,6 +370,7 @@ func (c *Config) normalize() {
 	trim(&c.UAT.Fields.PlannedQAEffort)
 	trim(&c.UAT.Fields.TotalEffort)
 	trim(&c.UAT.Fields.ActualEffort)
+	trim(&c.UAT.Fields.Sprint)
 	trim(&c.UAT.Scope.User.AccountID)
 	trim(&c.UAT.Scope.User.DisplayName)
 	trim(&c.UAT.Scope.QuickFilters.OnlyMyIssues)
@@ -575,6 +578,7 @@ func (c *Config) Validate() error {
 		{"planned_qa_effort", c.UAT.Fields.PlannedQAEffort, false},
 		{"total_effort", c.UAT.Fields.TotalEffort, false},
 		{"actual_effort", c.UAT.Fields.ActualEffort, false},
+		{"sprint", c.UAT.Fields.Sprint, false},
 	} {
 		if f.value == "" {
 			if f.required {

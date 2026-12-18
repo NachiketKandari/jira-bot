@@ -27,6 +27,7 @@ type IssueFieldIDs struct {
 	PlannedQAEffort    string
 	TotalEffort        string
 	ActualEffort       string
+	Sprint             string
 }
 
 // IssueDetails is the data extracted from the per-issue AjaxIssueAction
@@ -52,6 +53,7 @@ type IssueDetails struct {
 	PlannedQAEffort    string
 	TotalEffort        string
 	ActualEffort       string
+	Sprint             string
 }
 
 type issueRaw struct {
@@ -178,6 +180,9 @@ func ParseIssueDetailsWithFields(data []byte, fields IssueFieldIDs) (IssueDetail
 	}
 	if field := strings.TrimSpace(fields.ActualEffort); field != "" {
 		details.ActualEffort = cleanEffortText(extractElementText(detailsHTML, field+"-val"))
+	}
+	if field := strings.TrimSpace(fields.Sprint); field != "" {
+		details.Sprint = cleanSprintText(extractElementText(detailsHTML, field+"-val"))
 	}
 	if details.ActualEffort == "" {
 		timeHTML := panelHTMLByID(raw.Panels.RightPanels, "timetrackingmodule")
@@ -358,6 +363,14 @@ func formatValidDate(year int, month time.Month, day int) (string, bool) {
 }
 
 func cleanEffortText(s string) string {
+	return cleanOptionalText(s)
+}
+
+func cleanSprintText(s string) string {
+	return cleanOptionalText(s)
+}
+
+func cleanOptionalText(s string) string {
 	s = strings.TrimSpace(s)
 	switch strings.ToLower(s) {
 	case "", "none", "not specified", "—", "-":

@@ -49,6 +49,12 @@ var pageTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
 	"effortNumber":          effortNumber,
 	"effortOutcomeText":     effortOutcomeText,
 	"effortOutcomeClass":    effortOutcomeClass,
+	"sprintDisplay":         sprintDisplay,
+	"sprintStateLabel":      sprintStateLabel,
+	"sprintStateClass":      sprintStateClass,
+	"sprintDateRange":       sprintDateRange,
+	"sprintProgress":        sprintProgress,
+	"sprintProgressLabel":   sprintProgressLabel,
 	"searchText":            searchText,
 	"failureSearchText":     failureSearchText,
 	"jiraLink":              jiraLink,
@@ -323,6 +329,130 @@ func dimensionValue(s string) string {
 	return "—"
 }
 
+func sprintDisplay(s string) string {
+	if trimmed := strings.TrimSpace(s); trimmed != "" {
+		return trimmed
+	}
+	return "No sprint"
+}
+
+func sprintStateLabel(state string) string {
+	switch strings.ToUpper(strings.TrimSpace(state)) {
+	case "ACTIVE":
+		return "Active"
+	case "FUTURE":
+		return "Future"
+	case "CLOSED":
+		return "Completed"
+	default:
+		return "Sprint"
+	}
+}
+
+func sprintStateClass(state string) string {
+	switch strings.ToUpper(strings.TrimSpace(state)) {
+	case "ACTIVE":
+		return "active"
+	case "FUTURE":
+		return "future"
+	case "CLOSED":
+		return "closed"
+	default:
+		return "other"
+	}
+}
+
+func parseSprintDate(raw string) (time.Time, bool) {
+	parsed, err := time.Parse("2006-01-02", strings.TrimSpace(raw))
+	if err != nil {
+		return time.Time{}, false
+	}
+	return parsed, true
+}
+
+func sprintDateRange(s uat.SprintSummary) string {
+	start, startOK := parseSprintDate(s.StartDate)
+	end, endOK := parseSprintDate(s.EndDate)
+	switch {
+	case startOK && endOK:
+		if start.Equal(end) {
+			return start.Format("02 Jan 2006")
+		}
+		if start.Year() == end.Year() {
+			return start.Format("02 Jan") + " – " + end.Format("02 Jan 2006")
+		}
+		return start.Format("02 Jan 2006") + " – " + end.Format("02 Jan 2006")
+	case startOK:
+		return "From " + start.Format("02 Jan 2006")
+	case endOK:
+		return "Until " + end.Format("02 Jan 2006")
+	default:
+		return "Dates unavailable"
+	}
+}
+
+func sprintProgress(s uat.SprintSummary, todayRaw string) int {
+	if strings.EqualFold(strings.TrimSpace(s.State), "CLOSED") {
+		return 100
+	}
+	start, startOK := parseSprintDate(s.StartDate)
+	end, endOK := parseSprintDate(s.EndDate)
+	today, todayOK := parseSprintDate(todayRaw)
+	if !startOK || !endOK || !todayOK || end.Before(start) {
+		return 0
+	}
+	if today.After(end) {
+		return 100
+	}
+	if today.Before(start) {
+		return 0
+	}
+	total := int(end.Sub(start).Hours()/24) + 1
+	if total <= 0 {
+		return 0
+	}
+	elapsed := int(today.Sub(start).Hours()/24) + 1
+	pct := elapsed * 100 / total
+	if pct < 0 {
+		return 0
+	}
+	if pct > 100 {
+		return 100
+	}
+	return pct
+}
+
+func sprintProgressLabel(s uat.SprintSummary, todayRaw string) string {
+	if strings.EqualFold(strings.TrimSpace(s.State), "CLOSED") {
+		return "Completed"
+	}
+	start, startOK := parseSprintDate(s.StartDate)
+	end, endOK := parseSprintDate(s.EndDate)
+	today, todayOK := parseSprintDate(todayRaw)
+	if !startOK || !endOK || !todayOK || end.Before(start) {
+		return "Dates unavailable"
+	}
+	if today.Before(start) {
+		days := int(start.Sub(today).Hours() / 24)
+		if days <= 1 {
+			return "Starts tomorrow"
+		}
+		return fmt.Sprintf("Starts in %d days", days)
+	}
+	if today.After(end) {
+		return "Ended"
+	}
+	total := int(end.Sub(start).Hours()/24) + 1
+	elapsed := int(today.Sub(start).Hours()/24) + 1
+	if total < 1 {
+		total = 1
+	}
+	if elapsed > total {
+		elapsed = total
+	}
+	return fmt.Sprintf("Day %d of %d", elapsed, total)
+}
+
 // parseReportNumber extracts an effort value as hours using the UAT effort parser.
 func parseReportNumber(raw string) (float64, bool) {
 	return uat.ParseEffortNumber(raw)
@@ -543,7 +673,8 @@ func developerEffortCounts(r *uat.Report) []developerEffort {
 func searchText(ri uat.ReportIssue) string {
 	parts := []string{
 		ri.Key, ri.Summary, ri.Status, developerName(ri.AssigneeName, ri.Assignee),
-		ri.IssueType, ri.Priority, ri.StoryPoints, ri.PlannedDevEffort, ri.PlannedQAEffort,
+		ri.IssueType, ri.Priority, ri.StoryPoints, ri.Sprint, sprintDisplay(ri.Sprint),
+		ri.PlannedDevEffort, ri.PlannedQAEffort,
 		ri.PlannedEffort, ri.DoneEffort, ri.EffortDelta, effortOutcomeText(ri), ri.DeliveryTeam, ri.Epic,
 		ri.PlannedUAT, ri.AmendedUAT, ri.ActualUAT, ri.EffectiveUAT, ri.EffectiveSource,
 		ri.InfoSecStatus, ri.InfoSecSignOffDate, ri.RequestCategory, ri.BusinessFeature,
@@ -555,7 +686,8 @@ func searchText(ri uat.ReportIssue) string {
 func failureSearchText(f uat.FetchFailure) string {
 	parts := []string{
 		f.Key, f.Summary, f.Status, developerName(f.AssigneeName, f.Assignee),
-		f.IssueType, f.Priority, f.StoryPoints, f.DeliveryTeam, f.BusinessFeature,
+		f.IssueType, f.Priority, f.StoryPoints, f.Sprint, sprintDisplay(f.Sprint),
+		f.DeliveryTeam, f.BusinessFeature,
 		f.RequestCategory, f.Product, f.Error,
 	}
 	return strings.Join(parts, " ")
@@ -588,6 +720,7 @@ func universe(r *uat.Report) []uat.ReportIssue {
 			IssueType:       failure.IssueType,
 			Priority:        failure.Priority,
 			StoryPoints:     failure.StoryPoints,
+			Sprint:          failure.Sprint,
 			DeliveryTeam:    failure.DeliveryTeam,
 			BusinessFeature: failure.BusinessFeature,
 			RequestCategory: failure.RequestCategory,
@@ -694,6 +827,7 @@ func filterGroups(r *uat.Report) []filterGroup {
 		{"assignee", "Developer", func(i uat.ReportIssue) string { return developerName(i.AssigneeName, i.Assignee) }, "Unassigned"},
 		{"team", "Delivery Team", func(i uat.ReportIssue) string { return dimensionValue(i.DeliveryTeam) }, "Not set"},
 		{"status", "Status", func(i uat.ReportIssue) string { return dimensionValue(i.Status) }, "Unknown"},
+		{"sprint", "Sprint", func(i uat.ReportIssue) string { return dimensionValue(i.Sprint) }, "No sprint"},
 		{"type", "Issue Type", func(i uat.ReportIssue) string { return dimensionValue(i.IssueType) }, "Not set"},
 		{"priority", "Priority", func(i uat.ReportIssue) string { return dimensionValue(i.Priority) }, "Not set"},
 		{"feature", "Business Feature", func(i uat.ReportIssue) string { return dimensionValue(i.BusinessFeature) }, "Not set"},

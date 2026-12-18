@@ -106,6 +106,7 @@ func sampleReport() *uat.Report {
 				IssueType:        "Story",
 				Priority:         "High",
 				StoryPoints:      "8",
+				Sprint:           "Sprint 73",
 				PlannedDevEffort: "16",
 				PlannedQAEffort:  "8",
 				PlannedEffort:    "24",
@@ -131,6 +132,7 @@ func sampleReport() *uat.Report {
 				Status:        "InfoSec",
 				Stage:         "infosec",
 				IssueType:     "Bug",
+				Sprint:        "Sprint 73",
 				PlannedEffort: "8",
 				DoneEffort:    "12",
 				DeliveryTeam:  "MF Legacy",
@@ -143,6 +145,7 @@ func sampleReport() *uat.Report {
 				AssigneeName: "Dev Two",
 				Status:       "Done",
 				Stage:        "other",
+				Sprint:       "Sprint 72",
 				DeliveryTeam: "Core",
 				JiraURL:      "https://jira.example.test/browse/MRW-109",
 			},
@@ -199,6 +202,11 @@ func sampleReport() *uat.Report {
 			{Team: "MF Legacy", Total: 1, InfoSec: 1},
 			{Team: "Core", Total: 1, Other: 1},
 		},
+		Sprints: []uat.SprintSummary{
+			{ID: 1496, Name: "Sprint 72", State: "CLOSED", StartDate: "2026-11-23", EndDate: "2026-12-06", IssueCount: 1},
+			{ID: 1497, Name: "Sprint 73", State: "ACTIVE", StartDate: "2026-12-07", EndDate: "2026-12-20", IssueCount: 2},
+		},
+		NoSprintCount: 4,
 		FetchFailed: []uat.FetchFailure{
 			{Key: "MRW-105", Summary: "Broken <issue>", AssigneeName: "Fix Dev", Error: "boom & failed"},
 		},
@@ -244,6 +252,19 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		"Case Overview",
 		"New (Not Accepted)",
 		"Accepted (Not In Development)",
+		"Sprint Calendar",
+		"All Jira sprints and issue counts",
+		`data-sprint-select="Sprint 73"`,
+		`data-sprint-select="Sprint 72"`,
+		`data-sprint-select="—"`,
+		`sprint-card-active`,
+		`data-sprint-count="Sprint 73"`,
+		`data-sprint-count="—"`,
+		"Day 11 of 14",
+		"Completed",
+		"No sprint",
+		`data-sprint-all`,
+		`setSprintFilter`,
 		"Planned vs Done Work",
 		"Planned Dev Hours",
 		"Planned Total Hours",
@@ -323,6 +344,8 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`class="filter-checkbox" data-filter="assignee" value="—" checked`,
 		`class="filter-checkbox" data-filter="team" value="MF New" checked`,
 		`class="filter-checkbox" data-filter="status" value="Done" checked`,
+		`class="filter-checkbox" data-filter="sprint" value="Sprint 73" checked`,
+		`class="filter-checkbox" data-filter="sprint" value="—" checked`,
 		`class="filter-checkbox" data-filter="type" value="Story" checked`,
 		`class="filter-checkbox" data-filter="priority" value="High" checked`,
 		`class="filter-checkbox" data-filter="feature" value="MF" checked`,
@@ -335,6 +358,11 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`data-assignee="Fix Dev"`,
 		`data-team="MF New"`,
 		`data-status="In Development"`,
+		`data-sprint="Sprint 73"`,
+		`data-sprint="—"`,
+		`<th scope="col">Sprint</th>`,
+		`<td class="sprint">Sprint 73</td>`,
+		`<td class="sprint">No sprint</td>`,
 		`data-stage="in_development"`,
 		`data-priority="High"`,
 		`<td>High</td>`,
@@ -660,6 +688,77 @@ func TestFilterGroupsOmitUnsetDimensions(t *testing.T) {
 	}
 }
 
+func TestSprintOverviewHelpers(t *testing.T) {
+	active := uat.SprintSummary{Name: "Sprint 73", State: "ACTIVE", StartDate: "2026-12-07", EndDate: "2026-12-20"}
+	if got := sprintStateLabel("ACTIVE"); got != "Active" {
+		t.Errorf("sprintStateLabel(ACTIVE) = %q", got)
+	}
+	if got := sprintStateLabel("CLOSED"); got != "Completed" {
+		t.Errorf("sprintStateLabel(CLOSED) = %q", got)
+	}
+	if got := sprintStateClass("FUTURE"); got != "future" {
+		t.Errorf("sprintStateClass(FUTURE) = %q", got)
+	}
+	if got := sprintDateRange(active); got != "07 Dec – 20 Dec 2026" {
+		t.Errorf("sprintDateRange = %q", got)
+	}
+	if got := sprintDateRange(uat.SprintSummary{StartDate: "2026-12-30", EndDate: "2027-01-12"}); got != "30 Dec 2026 – 12 Jan 2027" {
+		t.Errorf("cross-year sprintDateRange = %q", got)
+	}
+	if got := sprintDateRange(uat.SprintSummary{}); got != "Dates unavailable" {
+		t.Errorf("empty sprintDateRange = %q", got)
+	}
+	if got := sprintProgress(active, "2026-12-17"); got != 78 {
+		t.Errorf("sprintProgress = %d, want 78", got)
+	}
+	if got := sprintProgressLabel(active, "2026-12-17"); got != "Day 11 of 14" {
+		t.Errorf("sprintProgressLabel = %q", got)
+	}
+	if got := sprintProgressLabel(active, "2026-12-05"); got != "Starts in 2 days" {
+		t.Errorf("future sprintProgressLabel = %q", got)
+	}
+	if got := sprintProgressLabel(uat.SprintSummary{State: "CLOSED", StartDate: "2026-11-23", EndDate: "2026-12-06"}, "2026-12-17"); got != "Completed" {
+		t.Errorf("closed sprintProgressLabel = %q", got)
+	}
+	if got := sprintProgress(uat.SprintSummary{State: "CLOSED", StartDate: "2026-11-23", EndDate: "2026-12-06"}, "2026-12-17"); got != 100 {
+		t.Errorf("closed sprintProgress = %d", got)
+	}
+	if got := sprintDisplay(""); got != "No sprint" {
+		t.Errorf("sprintDisplay empty = %q", got)
+	}
+	if got := sprintDisplay("Sprint 73"); got != "Sprint 73" {
+		t.Errorf("sprintDisplay = %q", got)
+	}
+}
+
+func TestFilterGroupsSprintDimension(t *testing.T) {
+	r := &uat.Report{AllIssues: []uat.ReportIssue{
+		{Status: "In Development", Sprint: "Sprint 73"},
+		{Status: "In Development", Sprint: "Sprint 72"},
+		{Status: "Done"},
+	}}
+	groups := filterGroups(r)
+	var sprintGroup *filterGroup
+	for i := range groups {
+		if groups[i].Key == "sprint" {
+			sprintGroup = &groups[i]
+		}
+	}
+	if sprintGroup == nil {
+		t.Fatalf("sprint filter group missing: %+v", groups)
+	}
+	if sprintGroup.Label != "Sprint" || len(sprintGroup.Options) != 3 {
+		t.Fatalf("sprint group = %+v", sprintGroup)
+	}
+	labels := map[string]assigneeOption{}
+	for _, opt := range sprintGroup.Options {
+		labels[opt.Value] = opt
+	}
+	if labels["Sprint 73"].Count != 1 || labels["Sprint 72"].Count != 1 || labels["—"].Label != "No sprint" || labels["—"].Count != 1 {
+		t.Errorf("sprint options = %+v", sprintGroup.Options)
+	}
+}
+
 func TestRenderEmptyStates(t *testing.T) {
 	r := &uat.Report{
 		GeneratedAt: time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC),
@@ -677,7 +776,7 @@ func TestRenderEmptyStates(t *testing.T) {
 	if got := strings.Count(html, ">None<"); got < 9 {
 		t.Errorf("expected at least 9 empty state rows, got %d", got)
 	}
-	for _, colspan := range []string{`colspan="22"`, `colspan="15"`, `colspan="16"`, `colspan="6"`} {
+	for _, colspan := range []string{`colspan="23"`, `colspan="16"`, `colspan="17"`, `colspan="6"`} {
 		if !strings.Contains(html, colspan) {
 			t.Errorf("empty report missing %s", colspan)
 		}

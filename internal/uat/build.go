@@ -48,6 +48,7 @@ type Options struct {
 	PlannedQAEffortField    string
 	TotalEffortField        string
 	ActualEffortField       string
+	SprintField             string
 	Scope                   Scope
 	WeekendLookahead        bool
 	ReportTitle             string
@@ -73,6 +74,7 @@ type ReportIssue struct {
 	Priority           string
 	StoryPoints        string
 	Epic               string
+	Sprint             string
 	DeliveryTeam       string
 	BusinessFeature    string
 	RequestCategory    string
@@ -106,6 +108,7 @@ type FetchFailure struct {
 	IssueType       string
 	Priority        string
 	StoryPoints     string
+	Sprint          string
 	DeliveryTeam    string
 	BusinessFeature string
 	RequestCategory string
@@ -129,6 +132,16 @@ type TeamCount struct {
 	Other         int
 }
 
+// SprintSummary is one sprint in the report's sprint calendar.
+type SprintSummary struct {
+	ID         int
+	Name       string
+	State      string // ACTIVE, FUTURE, CLOSED or empty for issue-only sprints
+	StartDate  string // YYYY-MM-DD when parseable
+	EndDate    string
+	IssueCount int
+}
+
 // SummaryCounts holds summary card counts.
 type SummaryCounts struct {
 	Total         int
@@ -145,27 +158,29 @@ type SummaryCounts struct {
 
 // Report is the fully computed daily UAT report model.
 type Report struct {
-	Title        string
-	GeneratedAt  time.Time
-	Today        string // YYYY-MM-DD
-	WindowStart  string // YYYY-MM-DD
-	WindowEnd    string // YYYY-MM-DD
-	WindowLabel  string
-	ScopeLabel   string
-	BaseURL      string
-	AllIssues    []ReportIssue
-	UATMiss      []ReportIssue
-	DueToday     []ReportIssue
-	UATWindow    []ReportIssue
-	FutureUAT    []ReportIssue
-	NoUATDate    []ReportIssue
-	InfoSec      []ReportIssue
-	UATSignOff   []ReportIssue
-	FetchFailed  []FetchFailure
-	StatusCounts []StatusCount
-	TeamCounts   []TeamCount
-	Warnings     []string
-	Counts       SummaryCounts
+	Title         string
+	GeneratedAt   time.Time
+	Today         string // YYYY-MM-DD
+	WindowStart   string // YYYY-MM-DD
+	WindowEnd     string // YYYY-MM-DD
+	WindowLabel   string
+	ScopeLabel    string
+	BaseURL       string
+	AllIssues     []ReportIssue
+	UATMiss       []ReportIssue
+	DueToday      []ReportIssue
+	UATWindow     []ReportIssue
+	FutureUAT     []ReportIssue
+	NoUATDate     []ReportIssue
+	InfoSec       []ReportIssue
+	UATSignOff    []ReportIssue
+	FetchFailed   []FetchFailure
+	StatusCounts  []StatusCount
+	TeamCounts    []TeamCount
+	Sprints       []SprintSummary
+	NoSprintCount int
+	Warnings      []string
+	Counts        SummaryCounts
 }
 
 // Build fetches the board and per-issue details for every scoped issue (across
@@ -216,6 +231,16 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 	if opts.IssueLimit > 0 && len(board.Issues) >= opts.IssueLimit {
 		report.Warnings = append(report.Warnings, fmt.Sprintf(
 			"Board may be truncated: returned %d issues, issue_limit is %d", len(board.Issues), opts.IssueLimit))
+	}
+	activeSprints, otherSprints := boardSprintLookup(board.Sprints)
+	resolveSprint := func(bi BoardIssue, detailSprint string) string {
+		if name := activeSprints[bi.ID]; name != "" {
+			return name
+		}
+		if name := strings.TrimSpace(detailSprint); name != "" {
+			return name
+		}
+		return otherSprints[bi.ID]
 	}
 
 	type candidate struct {
@@ -280,6 +305,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 							IssueType:       firstNonEmpty(bi.Type, bi.TypeID),
 							Priority:        bi.Priority,
 							StoryPoints:     bi.StoryPoints,
+							Sprint:          resolveSprint(bi, ""),
 							DeliveryTeam:    deliveryTeamLabel(extraField(bi, opts.DeliveryTeamField), opts.Scope.DeliveryTeamAliases),
 							BusinessFeature: extraField(bi, opts.BusinessFeatureField),
 							RequestCategory: extraField(bi, opts.RequestCategoryField),
@@ -312,6 +338,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 						PlannedQAEffort:    opts.PlannedQAEffortField,
 						TotalEffort:        opts.TotalEffortField,
 						ActualEffort:       opts.ActualEffortField,
+						Sprint:             opts.SprintField,
 					})
 					if err != nil {
 						fail(err)
@@ -353,6 +380,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 			}
 			ri := buildIssueRow(o.issue, IssueDetails{}, today, baseURL, opts)
 			ri.Stage = stageName(o.kind)
+			ri.Sprint = resolveSprint(o.issue, "")
 			ri.Notes = append(ri.Notes, "details fetch failed: "+failure.Error)
 			report.AllIssues = append(report.AllIssues, ri)
 			if o.kind == sectionInDevelopment {
@@ -362,6 +390,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		}
 		ri := buildIssueRow(o.issue, o.details, today, baseURL, opts)
 		ri.Stage = stageName(o.kind)
+		ri.Sprint = resolveSprint(o.issue, o.details.Sprint)
 		report.AllIssues = append(report.AllIssues, ri)
 		switch o.kind {
 		case sectionInDevelopment:
@@ -427,6 +456,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 	report.Counts.InfoSec = len(report.InfoSec)
 	report.Counts.UATSignOff = len(report.UATSignOff)
 	report.Counts.FetchFailed = len(report.FetchFailed)
+	report.Sprints, report.NoSprintCount = buildSprintSummaries(board.Sprints, report.AllIssues)
 	return report, nil
 }
 
@@ -454,6 +484,77 @@ func stageName(kind sectionKind) string {
 	default:
 		return "other"
 	}
+}
+
+func boardSprintLookup(sprints []BoardSprint) (active, other map[int64]string) {
+	active = map[int64]string{}
+	other = map[int64]string{}
+	for _, sprint := range sprints {
+		name := strings.TrimSpace(sprint.Name)
+		if name == "" {
+			continue
+		}
+		target := other
+		if strings.EqualFold(sprint.State, "ACTIVE") {
+			target = active
+		}
+		for _, id := range sprint.IssueIDs {
+			if id == 0 || target[id] != "" {
+				continue
+			}
+			target[id] = name
+		}
+	}
+	return active, other
+}
+
+func buildSprintSummaries(boardSprints []BoardSprint, issues []ReportIssue) ([]SprintSummary, int) {
+	out := make([]SprintSummary, 0, len(boardSprints))
+	index := map[string]int{}
+	for _, sprint := range boardSprints {
+		name := strings.TrimSpace(sprint.Name)
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, ok := index[key]; ok {
+			continue
+		}
+		index[key] = len(out)
+		out = append(out, SprintSummary{
+			ID:        sprint.ID,
+			Name:      name,
+			State:     strings.ToUpper(strings.TrimSpace(sprint.State)),
+			StartDate: sprint.StartDate,
+			EndDate:   sprint.EndDate,
+		})
+	}
+	noSprint := 0
+	for _, issue := range issues {
+		name := strings.TrimSpace(issue.Sprint)
+		if name == "" {
+			noSprint++
+			continue
+		}
+		key := strings.ToLower(name)
+		idx, ok := index[key]
+		if !ok {
+			idx = len(out)
+			index[key] = idx
+			out = append(out, SprintSummary{Name: name})
+		}
+		out[idx].IssueCount++
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].StartDate != "" && out[j].StartDate != "" && out[i].StartDate != out[j].StartDate {
+			return out[i].StartDate < out[j].StartDate
+		}
+		if out[i].StartDate != out[j].StartDate {
+			return out[i].StartDate != ""
+		}
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
+	return out, noSprint
 }
 
 func buildStatusCounts(issues []ReportIssue) []StatusCount {
@@ -814,6 +915,7 @@ func buildIssueBase(bi BoardIssue, details IssueDetails, baseURL string, opts Op
 		Priority:           firstNonEmpty(details.Priority, bi.Priority),
 		StoryPoints:        bi.StoryPoints,
 		Epic:               bi.Epic,
+		Sprint:             strings.TrimSpace(details.Sprint),
 		PlannedUAT:         details.PlannedUAT,
 		AmendedUAT:         details.AmendedUAT,
 		ActualUAT:          details.ActualUAT,

@@ -108,6 +108,47 @@ func TestParseBoardMetadataAndExtraFields(t *testing.T) {
 	}
 }
 
+func TestParseBoardSprints(t *testing.T) {
+	data := []byte(`{
+	  "entityData": {"statuses": {"10202": {"statusName": "In Development"}}},
+	  "sprints": [
+	    {"id": 1496, "sequence": 1496, "name": "Sprint 72", "state": "closed",
+	     "startDate": "23/Nov/26 12:30 AM", "endDate": "06/Dec/26 11:30 PM", "issuesIds": [101, 102]},
+	    {"id": 1497, "sequence": 1497, "name": "Sprint 73", "state": "ACTIVE",
+	     "startDate": "07/Dec/26 12:30 AM", "endDate": "20/Dec/26 11:30 PM", "issuesIds": [103, 0, 103]},
+	    {"id": 1498, "sequence": 1498, "name": "Sprint 74", "state": "FUTURE",
+	     "startDate": "2026-12-21T00:30:00Z", "issuesIds": []},
+	    {"id": 1499, "name": "  ", "state": "ACTIVE"}
+	  ],
+	  "issues": [
+	    {"id": 103, "key": "MRW-103", "statusId": "10202", "summary": "Active issue"}
+	  ]
+	}`)
+	board, err := ParseBoard(data)
+	if err != nil {
+		t.Fatalf("ParseBoard: %v", err)
+	}
+	if len(board.Sprints) != 3 {
+		t.Fatalf("sprints = %+v, want 3 non-empty named sprints", board.Sprints)
+	}
+	closed, active, future := board.Sprints[0], board.Sprints[1], board.Sprints[2]
+	if closed.Name != "Sprint 72" || closed.State != "CLOSED" || closed.StartDate != "2026-11-23" ||
+		closed.EndDate != "2026-12-06" || len(closed.IssueIDs) != 2 {
+		t.Errorf("closed sprint = %+v", closed)
+	}
+	if active.Name != "Sprint 73" || active.State != "ACTIVE" || active.StartDate != "2026-12-07" ||
+		active.EndDate != "2026-12-20" || len(active.IssueIDs) != 1 || active.IssueIDs[0] != 103 {
+		t.Errorf("active sprint = %+v", active)
+	}
+	if future.Name != "Sprint 74" || future.State != "FUTURE" || future.StartDate != "2026-12-21" ||
+		future.EndDate != "" {
+		t.Errorf("future sprint = %+v", future)
+	}
+	if len(board.Issues) != 1 || board.Issues[0].ID != 103 {
+		t.Errorf("board issue ID = %+v", board.Issues)
+	}
+}
+
 func TestParseBoardErrorsAndEmpty(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -159,5 +200,15 @@ func TestParseBoardRealFixture(t *testing.T) {
 	}
 	if len(board.Statuses) == 0 {
 		t.Error("expected statuses map to be populated")
+	}
+	if len(board.Sprints) != 1 || board.Sprints[0].Name != "Sprint 1" || board.Sprints[0].State != "ACTIVE" {
+		t.Fatalf("fixture sprints = %+v", board.Sprints)
+	}
+	if board.Sprints[0].StartDate != "2026-12-07" || board.Sprints[0].EndDate != "2026-12-20" ||
+		len(board.Sprints[0].IssueIDs) != 122 {
+		t.Errorf("fixture sprint metadata = %+v", board.Sprints[0])
+	}
+	if board.Issues[0].ID == 0 {
+		t.Error("expected fixture issue IDs to be parsed")
 	}
 }
