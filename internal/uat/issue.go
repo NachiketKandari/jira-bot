@@ -168,16 +168,16 @@ func ParseIssueDetailsWithFields(data []byte, fields IssueFieldIDs) (IssueDetail
 		details.Product = extractElementText(detailsHTML, field+"-val")
 	}
 	if field := strings.TrimSpace(fields.PlannedDevEffort); field != "" {
-		details.PlannedDevEffort = extractElementText(detailsHTML, field+"-val")
+		details.PlannedDevEffort = cleanEffortText(extractElementText(detailsHTML, field+"-val"))
 	}
 	if field := strings.TrimSpace(fields.PlannedQAEffort); field != "" {
-		details.PlannedQAEffort = extractElementText(detailsHTML, field+"-val")
+		details.PlannedQAEffort = cleanEffortText(extractElementText(detailsHTML, field+"-val"))
 	}
 	if field := strings.TrimSpace(fields.TotalEffort); field != "" {
-		details.TotalEffort = extractElementText(detailsHTML, field+"-val")
+		details.TotalEffort = cleanEffortText(extractElementText(detailsHTML, field+"-val"))
 	}
 	if field := strings.TrimSpace(fields.ActualEffort); field != "" {
-		details.ActualEffort = extractElementText(detailsHTML, field+"-val")
+		details.ActualEffort = cleanEffortText(extractElementText(detailsHTML, field+"-val"))
 	}
 	if details.ActualEffort == "" {
 		timeHTML := panelHTMLByID(raw.Panels.RightPanels, "timetrackingmodule")
@@ -185,10 +185,7 @@ func ParseIssueDetailsWithFields(data []byte, fields IssueFieldIDs) (IssueDetail
 			timeHTML = panelHTMLByID(raw.Panels.LeftPanels, "timetrackingmodule")
 		}
 		if timeHTML != "" {
-			spent := extractElementText(timeHTML, "tt_single_values_spent")
-			if spent != "" && !strings.EqualFold(spent, "Not Specified") && spent != "—" {
-				details.ActualEffort = spent
-			}
+			details.ActualEffort = cleanEffortText(extractElementText(timeHTML, "tt_single_values_spent"))
 		}
 	}
 	details.IssueType = extractElementText(detailsHTML, "type-val")
@@ -358,6 +355,15 @@ func formatValidDate(year int, month time.Month, day int) (string, bool) {
 		return "", false
 	}
 	return t.Format(dateLayout), true
+}
+
+func cleanEffortText(s string) string {
+	s = strings.TrimSpace(s)
+	switch strings.ToLower(s) {
+	case "", "none", "not specified", "—", "-":
+		return ""
+	}
+	return s
 }
 
 func cleanHTMLText(s string) string {

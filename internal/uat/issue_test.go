@@ -196,6 +196,22 @@ func TestParseIssueDetailsActualEffortFallsBackToTimeSpent(t *testing.T) {
 	if got.ActualEffort != "12" {
 		t.Fatalf("configured actual effort = %q, want 12", got.ActualEffort)
 	}
+	// Jira renders empty numeric fields as "None"; treat these as empty.
+	emptyEffortHTML := `<div id="customfield_10411-val">None</div><div id="customfield_10412-val">—</div><div id="customfield_10500-val">Not Specified</div>`
+	emptyData := []byte(fmt.Sprintf(
+		`{"issue":{"key":"MRW-2","summary":"S","status":{"name":"In Development"}},"panels":{"leftPanels":[{"id":"details-module","html":%q}],"rightPanels":[{"id":"timetrackingmodule","html":%q}]},"fields":[]}`,
+		emptyEffortHTML, `<dd id="tt_single_values_spent">Not Specified</dd>`))
+	got, err = ParseIssueDetailsWithFields(emptyData, IssueFieldIDs{
+		PlannedDevEffort: "customfield_10411",
+		PlannedQAEffort:  "customfield_10412",
+		TotalEffort:      "customfield_10500",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PlannedDevEffort != "" || got.PlannedQAEffort != "" || got.TotalEffort != "" || got.ActualEffort != "" {
+		t.Fatalf("empty effort sentinels should normalize to empty: %+v", got)
+	}
 }
 
 func TestParseIssueDetailsInfoSecSignOffDatePrefersValidPanel(t *testing.T) {
