@@ -32,6 +32,7 @@ type IssueDetails struct {
 	Summary            string
 	Status             string
 	IssueType          string
+	Priority           string
 	AssigneeID         string
 	AssigneeName       string
 	PlannedUAT         string // normalized YYYY-MM-DD when valid, else raw value
@@ -159,6 +160,7 @@ func ParseIssueDetailsWithFields(data []byte, fields IssueFieldIDs) (IssueDetail
 		details.Product = extractElementText(detailsHTML, field+"-val")
 	}
 	details.IssueType = extractElementText(detailsHTML, "type-val")
+	details.Priority = extractElementText(detailsHTML, "priority-val")
 
 	peopleHTML := panelHTMLByID(raw.Panels.LeftPanels, "peoplemodule")
 	if peopleHTML == "" {

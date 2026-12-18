@@ -23,6 +23,15 @@ func resolveUATScope(cfg *config.Config) (uat.Scope, string) {
 		Products:            append([]string(nil), s.Products...),
 	}
 	switch config.NormalizeUATScopeMode(s.Mode) {
+	case config.UATScopeModeManager:
+		// Full board manager view: ignore residual my-issues restrictors but
+		// preserve explicit team/category/project/type narrowing.
+		scope.OnlyMyIssues = false
+		scope.ActiveQuickFilter = false
+		scope.FullBoard = true
+		scope.UserAccountID = ""
+		scope.UserDisplayName = ""
+		return scope, ""
 	case config.UATScopeModeMyIssues:
 		scope.OnlyMyIssues = true
 		quickFilter := s.QuickFilters.OnlyMyIssues

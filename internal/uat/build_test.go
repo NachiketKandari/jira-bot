@@ -131,6 +131,7 @@ func seededSource(t *testing.T) *fakeSource {
 	addBoard("MRW-107", "Details InfoSec hidden", "InfoSec", "", "2026-10-24", "2026-10-20", "Alice")
 	addBoard("MRW-111", "Details InfoSec visible", "InfoSec", "", "2026-10-25", "", "Bob")
 	addBoard("MRW-108", "Details sign-off", "UAT Sign-Off", "", "2026-10-26", "2026-10-21", "Carol")
+	add("MRW-109", "Details done", "Done", "", "")
 	src.issueErrs["MRW-105"] = errors.New("boom")
 	return src
 }
@@ -188,8 +189,9 @@ func TestBuildThursdayWindowAndCategories(t *testing.T) {
 		t.Errorf("WindowLabel = %q", report.WindowLabel)
 	}
 
-	// All tracked issues fetched once: 9 In Development + 2 InfoSec + 1 UAT Sign-Off.
-	trackedKeys := []string{"MRW-99", "MRW-100", "MRW-101", "MRW-102", "MRW-103", "MRW-104", "MRW-105", "MRW-106", "MRW-110", "MRW-107", "MRW-111", "MRW-108"}
+	// All scoped statuses fetched once: 9 In Development + 2 InfoSec +
+	// 1 UAT Sign-Off + 1 Done; unknown-status MRW-112 is skipped.
+	trackedKeys := []string{"MRW-99", "MRW-100", "MRW-101", "MRW-102", "MRW-103", "MRW-104", "MRW-105", "MRW-106", "MRW-110", "MRW-107", "MRW-111", "MRW-108", "MRW-109"}
 	totalCalls := 0
 	for key, count := range src.calls {
 		totalCalls += count
@@ -200,18 +202,18 @@ func TestBuildThursdayWindowAndCategories(t *testing.T) {
 	if totalCalls != len(trackedKeys) {
 		t.Errorf("total fetch calls = %d, want %d", totalCalls, len(trackedKeys))
 	}
-	for _, key := range []string{"MRW-109", "MRW-112"} {
-		if src.callCount(key) != 0 {
-			t.Errorf("expected no fetch for untracked status %s, got %d", key, src.callCount(key))
-		}
+	if src.callCount("MRW-112") != 0 {
+		t.Errorf("expected no fetch for unknown status MRW-112, got %d", src.callCount("MRW-112"))
 	}
 
 	// Counts.
 	wantCounts := SummaryCounts{
+		Total:         13,
 		InDevelopment: 9,
 		UATMiss:       2,
 		DueToday:      2,
 		UATWindow:     2,
+		FutureUAT:     1,
 		NoUATDate:     1,
 		InfoSec:       2,
 		UATSignOff:    1,
@@ -219,6 +221,15 @@ func TestBuildThursdayWindowAndCategories(t *testing.T) {
 	}
 	if report.Counts != wantCounts {
 		t.Errorf("counts = %+v, want %+v", report.Counts, wantCounts)
+	}
+	if len(report.AllIssues) != 13 {
+		t.Errorf("AllIssues len = %d, want 13", len(report.AllIssues))
+	}
+	if findIssue(report.AllIssues, "MRW-109") == nil {
+		t.Error("AllIssues should include Done issue MRW-109")
+	}
+	if len(report.StatusCounts) != 4 {
+		t.Errorf("StatusCounts = %+v, want 4 statuses", report.StatusCounts)
 	}
 
 	// UAT Miss sorted by effective date then numeric key: MRW-99 before MRW-100.
@@ -296,11 +307,25 @@ func TestBuildThursdayWindowAndCategories(t *testing.T) {
 	if !strings.Contains(report.FetchFailed[0].Error, "boom") || report.FetchFailed[0].Summary != "Broken issue" {
 		t.Errorf("unexpected failure: %+v", report.FetchFailed[0])
 	}
+	failedAll := findIssue(report.AllIssues, "MRW-105")
+	if failedAll == nil || failedAll.Summary != "Broken issue" || failedAll.Status != "In Development" {
+		t.Errorf("failed issue missing from AllIssues: %+v", failedAll)
+	}
+	if failedAll != nil && !strings.Contains(strings.Join(failedAll.Notes, " "), "details fetch failed") {
+		t.Errorf("failed issue notes = %v", failedAll.Notes)
+	}
 
-	// Future issue MRW-103 not listed anywhere, but counted.
+	// Future issue MRW-103 is listed in the Future UAT section and master table.
+	if len(report.FutureUAT) != 1 || report.FutureUAT[0].Key != "MRW-103" ||
+		report.FutureUAT[0].EffectiveUAT != "2026-12-25" {
+		t.Fatalf("FutureUAT = %+v", report.FutureUAT)
+	}
+	if findIssue(report.AllIssues, "MRW-103") == nil {
+		t.Error("AllIssues should include future issue MRW-103")
+	}
 	for _, list := range [][]ReportIssue{report.UATMiss, report.DueToday, report.UATWindow, report.NoUATDate, report.InfoSec, report.UATSignOff} {
 		if findIssue(list, "MRW-103") != nil {
-			t.Error("future issue MRW-103 should not be listed in any section")
+			t.Error("future issue MRW-103 should not be listed in risk sections")
 		}
 	}
 
@@ -471,6 +496,130 @@ func makeScopeIssueJSON(key, summary, status, planned, amended, deliveryTeamHTML
 	return []byte(fmt.Sprintf(
 		`{"issue":{"key":%q,"summary":%q,"status":{"name":%q}},"panels":{"leftPanels":[{"id":"details-module","html":%q}],"rightPanels":[{"id":"datesmodule","html":%q},{"id":"peoplemodule","html":%q}]},"fields":[]}`,
 		key, summary, status, details, dates, people))
+}
+
+func TestBuildManagerIncludesAllStatusesTeamsAndFutureDates(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.FixedZone("IST", 19800))
+	board := []byte(`{
+	  "entityData": {
+	    "statuses": {
+	      "10202": {"statusName": "In Development"},
+	      "10209": {"statusName": "InfoSec"},
+	      "10212": {"statusName": "UAT Sign-Off"},
+	      "10208": {"statusName": "IN UAT"},
+	      "10213": {"statusName": "UAT Wait"},
+	      "10206": {"statusName": "Dev Hold"},
+	      "10106": {"statusName": "Done"}
+	    },
+	    "types": {"10001": {"typeName": "Story"}, "10002": {"typeName": "Bug"}},
+	    "priorities": {"2": {"priorityName": "High"}, "3": {"priorityName": "Medium"}}
+	  },
+	  "projects": [{"id": 1, "key": "MRW", "name": "Example"}],
+	  "issues": [
+	    {"key": "MRW-1", "statusId": "10202", "hidden": true, "epic": "EPIC-1", "projectId": 1, "priorityId": "2", "estimateStatistic": {"statFieldValue": {"value": 8.0, "text": "8"}}},
+	    {"key": "MRW-2", "statusId": "10208", "summary": "IN UAT issue", "assignee": "acct-2", "assigneeName": "Bob", "typeId": "10001", "projectId": 1},
+	    {"key": "MRW-3", "statusId": "10213", "summary": "UAT wait issue", "typeId": "10002", "projectId": 1},
+	    {"key": "MRW-4", "statusId": "10206", "summary": "Dev hold issue", "assignee": "acct-1", "projectId": 1},
+	    {"key": "MRW-5", "statusId": "10106", "summary": "Done issue", "assignee": "acct-3", "projectId": 1},
+	    {"key": "MRW-6", "statusId": "10202", "summary": "No date dev issue", "assignee": "acct-1", "projectId": 1},
+	    {"key": "MRW-7", "statusId": "10209", "summary": "InfoSec issue", "assignee": "acct-2", "projectId": 1},
+	    {"key": "MRW-8", "statusId": "10212", "summary": "Sign-off issue", "assignee": "acct-1", "projectId": 1}
+	  ]
+	}`)
+	src := newFakeSource(board)
+	add := func(key, summary, status, assigneeName, team, feature, category, product, planned, actual, signoff string) {
+		dates := dateSpan("customfield_10415", planned) + dateSpan("customfield_10420", actual) + dateSpan("customfield_10421", signoff)
+		details := `<span id="type-val">Story</span>` +
+			`<div id="customfield_10401-val">` + team + `</div>` +
+			`<div id="customfield_10338-val">` + feature + `</div>` +
+			`<div id="customfield_10409-val">` + category + `</div>` +
+			`<div id="customfield_10450-val">` + product + `</div>` +
+			`<div id="customfield_10435-val">Required-Pending</div>`
+		people := `<div id="assignee-val"><span id="issue_summary_assignee_acct-1">` + assigneeName + `</span></div>`
+		src.issues[key] = makeIssueJSONPanels(key, summary, status, dates, details, people)
+	}
+	add("MRW-1", "Future MF New", "In Development", "Alice", "MF New", "MF", "Technical Improvements", "MF-FI", "2026-12-25", "", "")
+	add("MRW-2", "IN UAT issue", "IN UAT", "Bob", "MF", "MF", "Technical Improvements", "MF-FI", "2026-12-10", "2026-12-11", "2026-12-09")
+	add("MRW-3", "UAT wait issue", "UAT Wait", "", "Other Team", "", "", "", "", "", "")
+	add("MRW-4", "Dev hold issue", "Dev Hold", "Alice", "MF New", "MF", "", "", "", "", "")
+	add("MRW-5", "Done issue", "Done", "Carol", "Core", "MF", "", "", "", "", "")
+	add("MRW-6", "No date dev issue", "In Development", "Alice", "MF New", "MF", "Technical Improvements", "", "", "", "")
+	add("MRW-7", "InfoSec issue", "InfoSec", "Bob", "MF New", "MF", "", "", "", "2026-10-24", "2026-10-20")
+	add("MRW-8", "Sign-off issue", "UAT Sign-Off", "Alice", "MF", "MF", "", "", "", "2026-10-26", "2026-10-21")
+
+	opts := baseOptions(now)
+	opts.Scope = Scope{
+		FullBoard:           true,
+		DeliveryTeamAliases: map[string]string{"MF": "MF Legacy"},
+	}
+	report, err := Build(context.Background(), src, opts)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if report.Counts.Total != 8 || len(report.AllIssues) != 8 {
+		t.Fatalf("Total/AllIssues = %d/%d, want 8/8", report.Counts.Total, len(report.AllIssues))
+	}
+	for _, key := range []string{"MRW-1", "MRW-2", "MRW-3", "MRW-4", "MRW-5", "MRW-6", "MRW-7", "MRW-8"} {
+		if findIssue(report.AllIssues, key) == nil {
+			t.Errorf("AllIssues missing %s", key)
+		}
+	}
+	if len(report.FutureUAT) != 1 || report.FutureUAT[0].Key != "MRW-1" || report.Counts.FutureUAT != 1 {
+		t.Fatalf("FutureUAT = %+v", report.FutureUAT)
+	}
+	if report.AllIssues[0].Epic != "EPIC-1" || report.AllIssues[0].Priority != "High" || report.AllIssues[0].StoryPoints != "8" {
+		t.Errorf("hidden issue did not keep epic/priority/story points: %+v", report.AllIssues[0])
+	}
+	if report.AllIssues[0].AssigneeName != "Alice" || report.AllIssues[0].DeliveryTeam != "MF New" ||
+		report.AllIssues[0].BusinessFeature != "MF" || report.AllIssues[0].RequestCategory != "Technical Improvements" ||
+		report.AllIssues[0].Product != "MF-FI" || report.AllIssues[0].IssueType != "Story" {
+		t.Errorf("details enrichment failed: %+v", report.AllIssues[0])
+	}
+	if findIssue(report.AllIssues, "MRW-2").DeliveryTeam != "MF Legacy" {
+		t.Errorf("raw MF alias not labeled MF Legacy: %+v", findIssue(report.AllIssues, "MRW-2"))
+	}
+	statusMap := map[string]int{}
+	for _, sc := range report.StatusCounts {
+		statusMap[sc.Status] = sc.Count
+	}
+	for status, want := range map[string]int{
+		"In Development": 2, "InfoSec": 1, "UAT Sign-Off": 1, "IN UAT": 1, "UAT Wait": 1, "Dev Hold": 1, "Done": 1,
+	} {
+		if statusMap[status] != want {
+			t.Errorf("status count %q = %d, want %d (all=%v)", status, statusMap[status], want, statusMap)
+		}
+	}
+	teamMap := map[string]TeamCount{}
+	for _, tc := range report.TeamCounts {
+		teamMap[tc.Team] = tc
+	}
+	if tc := teamMap["MF New"]; tc.Total != 4 || tc.InDevelopment != 2 || tc.InfoSec != 1 {
+		t.Errorf("MF New team count = %+v", tc)
+	}
+	if tc := teamMap["MF Legacy"]; tc.Total != 2 || tc.UATSignOff != 1 {
+		t.Errorf("MF Legacy team count = %+v", tc)
+	}
+	if tc := teamMap["Core"]; tc.Total != 1 || tc.Other != 1 {
+		t.Errorf("Core team count = %+v", tc)
+	}
+	if report.ScopeLabel != "manager view (full board)" {
+		t.Errorf("ScopeLabel = %q", report.ScopeLabel)
+	}
+
+	// Explicit team filter narrows via per-issue details (board has no extraFields).
+	opts.Scope.DeliveryTeams = []string{"MF New", "MF Legacy"}
+	filtered, err := Build(context.Background(), src, opts)
+	if err != nil {
+		t.Fatalf("Build filtered: %v", err)
+	}
+	if filtered.Counts.Total != 6 {
+		t.Errorf("filtered Total = %d, want 6 (%+v)", filtered.Counts.Total, filtered.AllIssues)
+	}
+	for _, key := range []string{"MRW-3", "MRW-5"} {
+		if findIssue(filtered.AllIssues, key) != nil {
+			t.Errorf("filtered AllIssues unexpectedly contains %s", key)
+		}
+	}
 }
 
 func TestBuildScopeFiltersAndAliases(t *testing.T) {

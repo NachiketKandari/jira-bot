@@ -64,6 +64,8 @@ func run(ctx context.Context, cfgPath string, once bool, logger *slog.Logger) er
 	mailClient := mail.New(cfg.Mail, http.DefaultClient)
 
 	policy := ccb.Policy{
+		Mode:                cfg.CCB.Mode,
+		PredecessorProduct:  cfg.CCB.PredecessorProduct,
 		OrderedProducts:     append([]string(nil), cfg.CCB.OrderedProducts...),
 		TargetProduct:       cfg.CCB.TargetProduct,
 		ProductAliases:      cfg.CCB.ProductAliases,

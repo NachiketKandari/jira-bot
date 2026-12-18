@@ -34,7 +34,9 @@ var pageTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
 	"formatTime":      formatTime,
 	"summaryLabel":    summaryLabel,
 	"developerName":   developerName,
+	"dimensionValue":  dimensionValue,
 	"assigneeOptions": assigneeOptions,
+	"filterGroups":    filterGroups,
 	"jiraLink":        jiraLink,
 	"failureData":     failureData,
 }).Parse(pageHTML))
@@ -116,38 +118,71 @@ type assigneeOption struct {
 	Count int
 }
 
-// assigneeOptions returns the distinct developers present in the report for
-// the interactive HTML assignee filter, preserving counts across all sections.
-func assigneeOptions(r *uat.Report) []assigneeOption {
+type filterGroup struct {
+	Key     string
+	Label   string
+	Options []assigneeOption
+}
+
+func dimensionValue(s string) string {
+	if trimmed := strings.TrimSpace(s); trimmed != "" {
+		return trimmed
+	}
+	return "—"
+}
+
+// universe returns the distinct issue rows used to build filter choices. The
+// complete manager list is used when present; otherwise sections/failures are
+// combined so partial report models still render useful filters.
+func universe(r *uat.Report) []uat.ReportIssue {
 	if r == nil {
 		return nil
 	}
+	if len(r.AllIssues) > 0 {
+		return r.AllIssues
+	}
+	var out []uat.ReportIssue
+	for _, list := range [][]uat.ReportIssue{
+		r.UATMiss, r.DueToday, r.UATWindow, r.FutureUAT, r.NoUATDate, r.InfoSec, r.UATSignOff,
+	} {
+		out = append(out, list...)
+	}
+	for _, failure := range r.FetchFailed {
+		out = append(out, uat.ReportIssue{
+			Key:             failure.Key,
+			Summary:         failure.Summary,
+			Status:          failure.Status,
+			Stage:           failure.Stage,
+			Assignee:        failure.Assignee,
+			AssigneeName:    failure.AssigneeName,
+			IssueType:       failure.IssueType,
+			Priority:        failure.Priority,
+			StoryPoints:     failure.StoryPoints,
+			DeliveryTeam:    failure.DeliveryTeam,
+			BusinessFeature: failure.BusinessFeature,
+			RequestCategory: failure.RequestCategory,
+			Product:         failure.Product,
+		})
+	}
+	return out
+}
+
+func buildOptions(issues []uat.ReportIssue, valueFn func(uat.ReportIssue) string, emptyLabel string) []assigneeOption {
 	index := map[string]int{}
 	var options []assigneeOption
-	add := func(name, id string) {
-		value := developerName(name, id)
+	for _, issue := range issues {
+		value := valueFn(issue)
 		idx, ok := index[value]
 		if !ok {
 			label := value
-			if value == "—" {
-				label = "Unassigned"
+			if value == "—" && emptyLabel != "" {
+				label = emptyLabel
 			}
 			index[value] = len(options)
 			options = append(options, assigneeOption{Value: value, Label: label})
 			idx = index[value]
 		}
 		options[idx].Count++
-	}
-	lists := [][]uat.ReportIssue{
-		r.UATMiss, r.DueToday, r.UATWindow, r.NoUATDate, r.InfoSec, r.UATSignOff,
-	}
-	for _, list := range lists {
-		for _, issue := range list {
-			add(issue.AssigneeName, issue.Assignee)
-		}
-	}
-	for _, failure := range r.FetchFailed {
-		add(failure.AssigneeName, failure.Assignee)
 	}
 	sort.SliceStable(options, func(i, j int) bool {
 		li := strings.ToLower(options[i].Label)
@@ -158,4 +193,95 @@ func assigneeOptions(r *uat.Report) []assigneeOption {
 		return options[i].Value < options[j].Value
 	})
 	return options
+}
+
+// assigneeOptions returns the distinct developers present in the report for
+// the interactive HTML developer filter.
+func assigneeOptions(r *uat.Report) []assigneeOption {
+	if r == nil {
+		return nil
+	}
+	// Preserve per-section occurrence counts when the complete list is absent
+	// (legacy minimal report models), matching the visible tables.
+	if len(r.AllIssues) == 0 {
+		index := map[string]int{}
+		var options []assigneeOption
+		add := func(name, id string) {
+			value := developerName(name, id)
+			idx, ok := index[value]
+			if !ok {
+				label := value
+				if value == "—" {
+					label = "Unassigned"
+				}
+				index[value] = len(options)
+				options = append(options, assigneeOption{Value: value, Label: label})
+				idx = index[value]
+			}
+			options[idx].Count++
+		}
+		for _, list := range [][]uat.ReportIssue{
+			r.UATMiss, r.DueToday, r.UATWindow, r.FutureUAT, r.NoUATDate, r.InfoSec, r.UATSignOff,
+		} {
+			for _, issue := range list {
+				add(issue.AssigneeName, issue.Assignee)
+			}
+		}
+		for _, failure := range r.FetchFailed {
+			add(failure.AssigneeName, failure.Assignee)
+		}
+		sort.SliceStable(options, func(i, j int) bool {
+			li := strings.ToLower(options[i].Label)
+			lj := strings.ToLower(options[j].Label)
+			if li != lj {
+				return li < lj
+			}
+			return options[i].Value < options[j].Value
+		})
+		return options
+	}
+	return buildOptions(universe(r), func(issue uat.ReportIssue) string {
+		return developerName(issue.AssigneeName, issue.Assignee)
+	}, "Unassigned")
+}
+
+// filterGroups returns the interactive dashboard filter dimensions and their
+// distinct values with counts.
+func filterGroups(r *uat.Report) []filterGroup {
+	if r == nil {
+		return nil
+	}
+	issues := universe(r)
+	if len(issues) == 0 {
+		return nil
+	}
+	defs := []struct {
+		key        string
+		label      string
+		value      func(uat.ReportIssue) string
+		emptyLabel string
+	}{
+		{"assignee", "Developer", func(i uat.ReportIssue) string { return developerName(i.AssigneeName, i.Assignee) }, "Unassigned"},
+		{"team", "Delivery Team", func(i uat.ReportIssue) string { return dimensionValue(i.DeliveryTeam) }, "Not set"},
+		{"status", "Status", func(i uat.ReportIssue) string { return dimensionValue(i.Status) }, "Unknown"},
+		{"type", "Issue Type", func(i uat.ReportIssue) string { return dimensionValue(i.IssueType) }, "Not set"},
+		{"priority", "Priority", func(i uat.ReportIssue) string { return dimensionValue(i.Priority) }, "Not set"},
+		{"feature", "Business Feature", func(i uat.ReportIssue) string { return dimensionValue(i.BusinessFeature) }, "Not set"},
+		{"category", "Request Category", func(i uat.ReportIssue) string { return dimensionValue(i.RequestCategory) }, "Not set"},
+		{"product", "Product", func(i uat.ReportIssue) string { return dimensionValue(i.Product) }, "Not set"},
+	}
+	out := make([]filterGroup, 0, len(defs))
+	for _, def := range defs {
+		options := buildOptions(issues, def.value, def.emptyLabel)
+		if len(options) == 0 {
+			continue
+		}
+		// Omit dimension groups that are unset on every issue (for example a
+		// Product field that is not configured on this Jira screen).
+		if len(options) == 1 && options[0].Value == "—" && def.key != "assignee" && def.key != "status" {
+			continue
+		}
+		out = append(out, filterGroup{Key: def.key, Label: def.label, Options: options})
+	}
+	return out
 }

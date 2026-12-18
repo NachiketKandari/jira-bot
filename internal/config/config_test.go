@@ -41,8 +41,11 @@ func TestLoadShippedConfig(t *testing.T) {
 		cfg.UAT.Fields.InfoSecStatus != "customfield_10435" {
 		t.Fatalf("uat field ids = %+v", cfg.UAT.Fields)
 	}
-	if cfg.UAT.Scope.Mode != UATScopeModeMyIssues || cfg.UAT.Scope.QuickFilters.OnlyMyIssues != "95" {
+	if cfg.UAT.Scope.Mode != UATScopeModeManager || cfg.UAT.Scope.QuickFilters.OnlyMyIssues != "95" {
 		t.Fatalf("shipped scope mode = %q / %q", cfg.UAT.Scope.Mode, cfg.UAT.Scope.QuickFilters.OnlyMyIssues)
+	}
+	if cfg.CCB.Mode != CCBModeOrderedList {
+		t.Fatalf("shipped ccb mode = %q", cfg.CCB.Mode)
 	}
 	if cfg.UAT.Scope.DeliveryTeamAliases["MF"] != "MF Legacy" {
 		t.Fatalf("delivery team aliases = %+v", cfg.UAT.Scope.DeliveryTeamAliases)
@@ -106,8 +109,28 @@ func TestLoadValidation(t *testing.T) {
 		},
 		{
 			name: "unknown scope mode",
-			body: "uat:\n  scope:\n    mode: full_board\n",
+			body: "uat:\n  scope:\n    mode: custom_view\n",
 			want: "mode",
+		},
+		{
+			name: "unknown ccb mode",
+			body: "ccb:\n  mode: random\n",
+			want: "ccb.mode",
+		},
+		{
+			name: "predecessor mode without product ahead",
+			body: "ccb:\n  mode: predecessor\n  ordered_products: [MF-FI]\n  target_product: MF-FI\n",
+			want: "predecessor",
+		},
+		{
+			name: "predecessor product missing",
+			body: "ccb:\n  mode: predecessor\n  predecessor_product: Missing\n  ordered_products: [Alpha, MF-FI]\n  target_product: MF-FI\n",
+			want: "predecessor_product",
+		},
+		{
+			name: "predecessor product after target",
+			body: "ccb:\n  mode: predecessor\n  predecessor_product: MF-FI\n  ordered_products: [Alpha, MF-FI]\n  target_product: MF-FI\n",
+			want: "predecessor_product",
 		},
 		{
 			name: "empty scope mode",
@@ -237,6 +260,9 @@ func TestLoadUATScopeModeNormalization(t *testing.T) {
 		{"mf-new", UATScopeModeMFNew},
 		{"MF_Legacy", UATScopeModeMFLegacy},
 		{"mf legacy", UATScopeModeMFLegacy},
+		{"Manager", UATScopeModeManager},
+		{"team", UATScopeModeManager},
+		{"Full Board", UATScopeModeManager},
 	}
 	for _, tc := range tests {
 		t.Run(tc.input, func(t *testing.T) {
@@ -301,6 +327,52 @@ func TestLoadUATScope(t *testing.T) {
 		len(s.DeliveryTeams) != 2 || s.DeliveryTeamAliases["MF"] != "MF Legacy" ||
 		len(s.BusinessFeatures) != 1 || len(s.RequestCategories) != 1 {
 		t.Fatalf("scope = %+v", s)
+	}
+}
+
+func TestLoadCCBModes(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  string
+	}{
+		{"ordered_list", CCBModeOrderedList},
+		{"ordered-list", CCBModeOrderedList},
+		{"list", CCBModeOrderedList},
+		{"", CCBModeOrderedList},
+		{"predecessor", CCBModePredecessor},
+		{"Previous", CCBModePredecessor},
+		{"single-product", CCBModePredecessor},
+	} {
+		cfg, err := Load(writeTempConfig(t, "ccb:\n  mode: \""+tc.input+"\"\n"))
+		if err != nil {
+			t.Fatalf("mode %q: %v", tc.input, err)
+		}
+		if cfg.CCB.Mode != tc.want {
+			t.Fatalf("mode %q normalized to %q, want %q", tc.input, cfg.CCB.Mode, tc.want)
+		}
+	}
+	cfg, err := Load(writeTempConfig(t, `ccb:
+  mode: predecessor
+  predecessor_product: " Product B "
+  ordered_products: [Product A, Product B, Target Product]
+  target_product: Target Product
+`))
+	if err != nil {
+		t.Fatalf("Load predecessor config: %v", err)
+	}
+	if cfg.CCB.Mode != CCBModePredecessor || cfg.CCB.PredecessorProduct != "Product B" {
+		t.Fatalf("ccb predecessor config = %+v", cfg.CCB)
+	}
+	cfg, err = Load(writeTempConfig(t, `ccb:
+  predecessor_product: Product A
+  ordered_products: [Product A, Target Product]
+  target_product: Target Product
+`))
+	if err != nil {
+		t.Fatalf("Load implied predecessor config: %v", err)
+	}
+	if cfg.CCB.Mode != CCBModePredecessor {
+		t.Fatalf("predecessor_product should imply predecessor mode, got %q", cfg.CCB.Mode)
 	}
 }
 

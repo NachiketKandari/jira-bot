@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -19,6 +20,8 @@ type BoardIssue struct {
 	Epic         string
 	Assignee     string
 	AssigneeName string
+	Priority     string
+	StoryPoints  string
 	TypeID       string
 	Type         string
 	ProjectID    int
@@ -38,8 +41,9 @@ type Board struct {
 type boardRaw struct {
 	Issues     []boardIssueRaw `json:"issues"`
 	EntityData struct {
-		Statuses map[string]entityStatusRaw `json:"statuses"`
-		Types    map[string]entityTypeRaw   `json:"types"`
+		Statuses   map[string]entityStatusRaw   `json:"statuses"`
+		Priorities map[string]entityPriorityRaw `json:"priorities"`
+		Types      map[string]entityTypeRaw     `json:"types"`
 	} `json:"entityData"`
 	Projects []projectRaw `json:"projects"`
 }
@@ -53,12 +57,19 @@ type boardIssueRaw struct {
 	Epic         string          `json:"epic"`
 	Assignee     string          `json:"assignee"`
 	AssigneeName string          `json:"assigneeName"`
+	PriorityID   string          `json:"priorityId"`
 	TypeID       string          `json:"typeId"`
 	ProjectID    int             `json:"projectId"`
 	ExtraFields  []extraFieldRaw `json:"extraFields"`
 	Status       *struct {
 		Name string `json:"name"`
 	} `json:"status"`
+	EstimateStatistic *struct {
+		StatFieldValue struct {
+			Value *float64 `json:"value"`
+			Text  string   `json:"text"`
+		} `json:"statFieldValue"`
+	} `json:"estimateStatistic"`
 }
 
 type extraFieldRaw struct {
@@ -83,6 +94,13 @@ type entityTypeRaw struct {
 	Type     struct {
 		Name string `json:"name"`
 	} `json:"type"`
+}
+
+type entityPriorityRaw struct {
+	PriorityName string `json:"priorityName"`
+	Priority     struct {
+		Name string `json:"name"`
+	} `json:"priority"`
 }
 
 type projectRaw struct {
@@ -128,6 +146,16 @@ func ParseBoard(data []byte) (*Board, error) {
 		}
 		if name != "" {
 			types[id] = name
+		}
+	}
+	priorities := make(map[string]string, len(raw.EntityData.Priorities))
+	for id, pri := range raw.EntityData.Priorities {
+		name := pri.PriorityName
+		if name == "" {
+			name = pri.Priority.Name
+		}
+		if name != "" {
+			priorities[id] = name
 		}
 	}
 	projects := make(map[int]string, len(raw.Projects))
@@ -188,6 +216,13 @@ func ParseBoard(data []byte) (*Board, error) {
 				projectKey = key[:idx]
 			}
 		}
+		storyPoints := ""
+		if item.EstimateStatistic != nil {
+			storyPoints = strings.TrimSpace(item.EstimateStatistic.StatFieldValue.Text)
+			if storyPoints == "" && item.EstimateStatistic.StatFieldValue.Value != nil {
+				storyPoints = strconv.FormatFloat(*item.EstimateStatistic.StatFieldValue.Value, 'f', -1, 64)
+			}
+		}
 		board.Issues = append(board.Issues, BoardIssue{
 			Key:          key,
 			Summary:      item.Summary,
@@ -196,6 +231,8 @@ func ParseBoard(data []byte) (*Board, error) {
 			Epic:         item.Epic,
 			Assignee:     item.Assignee,
 			AssigneeName: item.AssigneeName,
+			Priority:     priorities[item.PriorityID],
+			StoryPoints:  storyPoints,
 			TypeID:       item.TypeID,
 			Type:         types[item.TypeID],
 			ProjectID:    item.ProjectID,

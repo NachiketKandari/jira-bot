@@ -63,18 +63,20 @@ func TestParseBoardMetadataAndExtraFields(t *testing.T) {
 	data := []byte(`{
 	  "entityData": {
 	    "statuses": {"10202": {"statusName": "In Development"}},
-	    "types": {"10001": {"typeName": "Story"}}
+	    "types": {"10001": {"typeName": "Story"}},
+	    "priorities": {"2": {"priorityName": "High"}, "3": {"priority": {"name": "Medium"}}}
 	  },
 	  "projects": [{"id": 10407, "key": "MRW", "name": "Example"}],
 	  "issues": [
 	    {"key": "MRW-1", "statusId": "10202", "summary": "Metadata", "assignee": "acct-1", "assigneeName": "Test User",
-	     "typeId": "10001", "projectId": 10407,
+	     "typeId": "10001", "priorityId": "2", "projectId": 10407,
+	     "estimateStatistic": {"statFieldValue": {"value": 5.0, "text": "5"}},
 	     "extraFields": [
 	       {"id": "customfield_10401", "label": "Delivery Team", "html": "<p>MF&nbsp;New</p>"},
 	       {"label": "Request Category", "text": "Technical Improvements"},
 	       {"id": "status", "text": "Ignored"}
 	     ]},
-	    {"key": "MRW-2", "statusId": "10202", "summary": "Fallback project", "typeId": "10001"}
+	    {"key": "MRW-2", "statusId": "10202", "summary": "Fallback project", "typeId": "10001", "priorityId": "3"}
 	  ]
 	}`)
 	board, err := ParseBoard(data)
@@ -85,8 +87,12 @@ func TestParseBoardMetadataAndExtraFields(t *testing.T) {
 		t.Fatalf("issues = %d", len(board.Issues))
 	}
 	first := board.Issues[0]
-	if first.Assignee != "acct-1" || first.AssigneeName != "Test User" || first.Type != "Story" || first.ProjectKey != "MRW" {
+	if first.Assignee != "acct-1" || first.AssigneeName != "Test User" || first.Type != "Story" || first.ProjectKey != "MRW" ||
+		first.Priority != "High" || first.StoryPoints != "5" {
 		t.Fatalf("metadata = %+v", first)
+	}
+	if board.Issues[1].Priority != "Medium" {
+		t.Errorf("priority nested name fallback = %q, want Medium", board.Issues[1].Priority)
 	}
 	if first.ExtraFields["customfield_10401"] != "MF New" {
 		t.Errorf("delivery team = %q", first.ExtraFields["customfield_10401"])

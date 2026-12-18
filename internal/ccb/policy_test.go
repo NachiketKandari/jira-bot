@@ -183,6 +183,81 @@ func TestEvaluateAtTargetAndValidation(t *testing.T) {
 	}
 }
 
+func TestEvaluatePredecessorMode(t *testing.T) {
+	dash, err := ParseDashboard([]byte(smallDashboardJSON))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	p := testPolicy()
+	p.Mode = "predecessor"
+	p.OrderedProducts = []string{"Alpha", "Gamma", "MF-FI"}
+	p.TargetProduct = "MF-FI"
+
+	// Predecessor defaults to Gamma (immediately before MF-FI), not Alpha+Gamma.
+	ev, err := Evaluate(dash, p)
+	if err != nil {
+		t.Fatalf("Evaluate predecessor: %v", err)
+	}
+	if ev.Mode != "predecessor" || ev.WatchProduct != "Gamma" {
+		t.Errorf("mode=%q watch=%q", ev.Mode, ev.WatchProduct)
+	}
+	if ev.Remaining != 3 {
+		t.Errorf("Remaining = %d, want 3", ev.Remaining)
+	}
+	if len(ev.Ahead) != 1 || ev.Ahead[0].Name != "Gamma" || ev.Ahead[0].Submitted != 3 {
+		t.Errorf("Ahead = %+v, want only Gamma", ev.Ahead)
+	}
+	if len(ev.Products) != 3 {
+		t.Errorf("Products len = %d, want full ordered table", len(ev.Products))
+	}
+
+	// Explicit predecessor watches only Alpha.
+	p.PredecessorProduct = "Alpha"
+	ev, err = Evaluate(dash, p)
+	if err != nil {
+		t.Fatalf("Evaluate explicit predecessor: %v", err)
+	}
+	if ev.WatchProduct != "Alpha" || ev.Remaining != 4 || len(ev.Ahead) != 1 || ev.Ahead[0].Name != "Alpha" {
+		t.Errorf("explicit predecessor eval = %+v", ev)
+	}
+
+	// Metric total applies to watched product only.
+	p.Metric = "total"
+	p.PredecessorProduct = "Gamma"
+	ev, err = Evaluate(dash, p)
+	if err != nil {
+		t.Fatalf("Evaluate total predecessor: %v", err)
+	}
+	if ev.Remaining != 3 {
+		t.Errorf("total Remaining = %d, want 3", ev.Remaining)
+	}
+
+	// Validation errors.
+	bad := testPolicy()
+	bad.Mode = "bogus"
+	if _, err := Evaluate(dash, bad); err == nil {
+		t.Error("expected unknown mode error")
+	}
+	bad = testPolicy()
+	bad.Mode = "predecessor"
+	bad.OrderedProducts = []string{"MF-FI"}
+	if _, err := Evaluate(dash, bad); err == nil {
+		t.Error("expected error when target has no predecessor")
+	}
+	bad = testPolicy()
+	bad.Mode = "predecessor"
+	bad.PredecessorProduct = "Missing"
+	if _, err := Evaluate(dash, bad); err == nil {
+		t.Error("expected missing predecessor error")
+	}
+	bad = testPolicy()
+	bad.Mode = "predecessor"
+	bad.PredecessorProduct = "MF-FI"
+	if _, err := Evaluate(dash, bad); err == nil {
+		t.Error("expected predecessor-not-before-target error")
+	}
+}
+
 func TestNextInterval(t *testing.T) {
 	p := testPolicy()
 	rules := p.Schedule

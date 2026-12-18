@@ -17,6 +17,7 @@ type Scope struct {
 	UserDisplayName     string
 	OnlyMyIssues        bool
 	ActiveQuickFilter   bool
+	FullBoard           bool
 	ProjectKey          string
 	IssueTypes          []string
 	DeliveryTeams       []string
@@ -61,9 +62,13 @@ type ReportIssue struct {
 	Key                string
 	Summary            string
 	Status             string
+	Stage              string // in_development|infosec|uat_sign_off|other
 	Assignee           string
 	AssigneeName       string
 	IssueType          string
+	Priority           string
+	StoryPoints        string
+	Epic               string
 	DeliveryTeam       string
 	BusinessFeature    string
 	RequestCategory    string
@@ -83,19 +88,46 @@ type ReportIssue struct {
 
 // FetchFailure records a per-issue fetch or parse failure.
 type FetchFailure struct {
-	Key          string
-	Summary      string
-	Assignee     string
-	AssigneeName string
-	Error        string
+	Key             string
+	Summary         string
+	Status          string
+	Stage           string
+	Assignee        string
+	AssigneeName    string
+	IssueType       string
+	Priority        string
+	StoryPoints     string
+	DeliveryTeam    string
+	BusinessFeature string
+	RequestCategory string
+	Product         string
+	Error           string
+}
+
+// StatusCount is one row in the status breakdown.
+type StatusCount struct {
+	Status string
+	Count  int
+}
+
+// TeamCount is one row in the delivery-team breakdown.
+type TeamCount struct {
+	Team          string
+	Total         int
+	InDevelopment int
+	InfoSec       int
+	UATSignOff    int
+	Other         int
 }
 
 // SummaryCounts holds summary card counts.
 type SummaryCounts struct {
+	Total         int
 	InDevelopment int
 	UATMiss       int
 	DueToday      int
 	UATWindow     int
+	FutureUAT     int
 	NoUATDate     int
 	InfoSec       int
 	UATSignOff    int
@@ -104,28 +136,32 @@ type SummaryCounts struct {
 
 // Report is the fully computed daily UAT report model.
 type Report struct {
-	Title       string
-	GeneratedAt time.Time
-	Today       string // YYYY-MM-DD
-	WindowStart string // YYYY-MM-DD
-	WindowEnd   string // YYYY-MM-DD
-	WindowLabel string
-	ScopeLabel  string
-	BaseURL     string
-	UATMiss     []ReportIssue
-	DueToday    []ReportIssue
-	UATWindow   []ReportIssue
-	NoUATDate   []ReportIssue
-	InfoSec     []ReportIssue
-	UATSignOff  []ReportIssue
-	FetchFailed []FetchFailure
-	Warnings    []string
-	Counts      SummaryCounts
+	Title        string
+	GeneratedAt  time.Time
+	Today        string // YYYY-MM-DD
+	WindowStart  string // YYYY-MM-DD
+	WindowEnd    string // YYYY-MM-DD
+	WindowLabel  string
+	ScopeLabel   string
+	BaseURL      string
+	AllIssues    []ReportIssue
+	UATMiss      []ReportIssue
+	DueToday     []ReportIssue
+	UATWindow    []ReportIssue
+	FutureUAT    []ReportIssue
+	NoUATDate    []ReportIssue
+	InfoSec      []ReportIssue
+	UATSignOff   []ReportIssue
+	FetchFailed  []FetchFailure
+	StatusCounts []StatusCount
+	TeamCounts   []TeamCount
+	Warnings     []string
+	Counts       SummaryCounts
 }
 
-// Build fetches the board and per-issue details for tracked issues
-// (In Development, InfoSec and UAT Sign-Off), then categorizes and sorts the
-// results.
+// Build fetches the board and per-issue details for every scoped issue (across
+// all workflow statuses), then categorizes and sorts the results into risk
+// sections, a complete manager table, and status/team breakdowns.
 func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 	now := opts.Now
 	if now.IsZero() {
@@ -187,22 +223,10 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 			}
 			continue
 		}
-		kind := sectionOther
-		switch {
-		case matchesStatus(status, opts.InDevelopmentStatus):
-			kind = sectionInDevelopment
-		case matchesStatus(status, opts.InfoSecStatus):
-			kind = sectionInfoSec
-		case matchesStatus(status, opts.UATSignOffStatus):
-			kind = sectionUATSignOff
-		}
-		if kind == sectionOther {
-			continue
-		}
 		if boardScopeDecision(issue, opts, true) == scopeExclude {
 			continue
 		}
-		candidates = append(candidates, candidate{issue: issue, kind: kind})
+		candidates = append(candidates, candidate{issue: issue, kind: issueKind(status, opts)})
 	}
 	if unknownCount > 0 {
 		report.Warnings = append(report.Warnings, fmt.Sprintf(
@@ -229,16 +253,33 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 				for idx := range jobs {
 					c := candidates[idx]
 					bi := c.issue
-					summary := bi.Summary
 					out := outcome{candidate: c}
+					fail := func(cause error) {
+						out.failure = &FetchFailure{
+							Key:             bi.Key,
+							Summary:         bi.Summary,
+							Status:          bi.Status,
+							Stage:           stageName(c.kind),
+							Assignee:        bi.Assignee,
+							AssigneeName:    bi.AssigneeName,
+							IssueType:       firstNonEmpty(bi.Type, bi.TypeID),
+							Priority:        bi.Priority,
+							StoryPoints:     bi.StoryPoints,
+							DeliveryTeam:    deliveryTeamLabel(extraField(bi, opts.DeliveryTeamField), opts.Scope.DeliveryTeamAliases),
+							BusinessFeature: extraField(bi, opts.BusinessFeatureField),
+							RequestCategory: extraField(bi, opts.RequestCategoryField),
+							Product:         extraField(bi, opts.ProductField),
+							Error:           cause.Error(),
+						}
+					}
 					if err := ctx.Err(); err != nil {
-						out.failure = &FetchFailure{Key: bi.Key, Summary: summary, Assignee: bi.Assignee, AssigneeName: bi.AssigneeName, Error: err.Error()}
+						fail(err)
 						outcomes[idx] = out
 						continue
 					}
 					raw, err := src.FetchIssue(ctx, bi.Key)
 					if err != nil {
-						out.failure = &FetchFailure{Key: bi.Key, Summary: summary, Assignee: bi.Assignee, AssigneeName: bi.AssigneeName, Error: err.Error()}
+						fail(err)
 						outcomes[idx] = out
 						continue
 					}
@@ -254,7 +295,7 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 						Product:            opts.ProductField,
 					})
 					if err != nil {
-						out.failure = &FetchFailure{Key: bi.Key, Summary: summary, Assignee: bi.Assignee, AssigneeName: bi.AssigneeName, Error: err.Error()}
+						fail(err)
 						outcomes[idx] = out
 						continue
 					}
@@ -282,39 +323,42 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		if o.skipped {
 			continue
 		}
+		if o.failure != nil {
+			failure := *o.failure
+			report.FetchFailed = append(report.FetchFailed, failure)
+			ri := buildIssueRow(o.issue, IssueDetails{}, today, baseURL, opts)
+			ri.Stage = stageName(o.kind)
+			ri.Notes = append(ri.Notes, "details fetch failed: "+failure.Error)
+			report.AllIssues = append(report.AllIssues, ri)
+			if o.kind == sectionInDevelopment {
+				includedInDev++
+			}
+			continue
+		}
+		ri := buildIssueRow(o.issue, o.details, today, baseURL, opts)
+		ri.Stage = stageName(o.kind)
+		report.AllIssues = append(report.AllIssues, ri)
 		switch o.kind {
 		case sectionInDevelopment:
 			includedInDev++
-			if o.failure != nil {
-				report.FetchFailed = append(report.FetchFailed, *o.failure)
-				continue
-			}
-			ri := buildInDevIssue(o.issue, o.details, today, baseURL, opts)
 			if !ri.HasEffective {
 				report.NoUATDate = append(report.NoUATDate, ri)
 				continue
 			}
-			if ri.EffectiveUAT < report.Today {
+			switch {
+			case ri.EffectiveUAT < report.Today:
 				report.UATMiss = append(report.UATMiss, ri)
-			} else if ri.EffectiveUAT == report.Today {
+			case ri.EffectiveUAT == report.Today:
 				report.DueToday = append(report.DueToday, ri)
-			} else if ri.EffectiveUAT >= report.WindowStart && ri.EffectiveUAT <= report.WindowEnd {
+			case ri.EffectiveUAT >= report.WindowStart && ri.EffectiveUAT <= report.WindowEnd:
 				report.UATWindow = append(report.UATWindow, ri)
+			case ri.EffectiveUAT > report.WindowEnd:
+				report.FutureUAT = append(report.FutureUAT, ri)
 			}
-			// Effective dates in the future beyond the lookahead window are not
-			// listed in any section, though they still count toward InDevelopment.
 		case sectionInfoSec:
-			if o.failure != nil {
-				report.FetchFailed = append(report.FetchFailed, *o.failure)
-				continue
-			}
-			report.InfoSec = append(report.InfoSec, buildIssueBase(o.issue, o.details, baseURL, opts))
+			report.InfoSec = append(report.InfoSec, ri)
 		case sectionUATSignOff:
-			if o.failure != nil {
-				report.FetchFailed = append(report.FetchFailed, *o.failure)
-				continue
-			}
-			report.UATSignOff = append(report.UATSignOff, buildIssueBase(o.issue, o.details, baseURL, opts))
+			report.UATSignOff = append(report.UATSignOff, ri)
 		}
 	}
 	report.Counts.InDevelopment = includedInDev
@@ -334,6 +378,12 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		}
 		return keyLess(report.UATWindow[i].Key, report.UATWindow[j].Key)
 	})
+	sort.SliceStable(report.FutureUAT, func(i, j int) bool {
+		if report.FutureUAT[i].EffectiveUAT != report.FutureUAT[j].EffectiveUAT {
+			return report.FutureUAT[i].EffectiveUAT < report.FutureUAT[j].EffectiveUAT
+		}
+		return keyLess(report.FutureUAT[i].Key, report.FutureUAT[j].Key)
+	})
 	sort.SliceStable(report.NoUATDate, func(i, j int) bool {
 		return keyLess(report.NoUATDate[i].Key, report.NoUATDate[j].Key)
 	})
@@ -341,9 +391,13 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 		return keyLess(report.FetchFailed[i].Key, report.FetchFailed[j].Key)
 	})
 
+	report.StatusCounts = buildStatusCounts(report.AllIssues)
+	report.TeamCounts = buildTeamCounts(report.AllIssues)
+	report.Counts.Total = len(report.AllIssues)
 	report.Counts.UATMiss = len(report.UATMiss)
 	report.Counts.DueToday = len(report.DueToday)
 	report.Counts.UATWindow = len(report.UATWindow)
+	report.Counts.FutureUAT = len(report.FutureUAT)
 	report.Counts.NoUATDate = len(report.NoUATDate)
 	report.Counts.InfoSec = len(report.InfoSec)
 	report.Counts.UATSignOff = len(report.UATSignOff)
@@ -351,9 +405,92 @@ func Build(ctx context.Context, src Source, opts Options) (*Report, error) {
 	return report, nil
 }
 
+func issueKind(status string, opts Options) sectionKind {
+	switch {
+	case matchesStatus(status, opts.InDevelopmentStatus):
+		return sectionInDevelopment
+	case matchesStatus(status, opts.InfoSecStatus):
+		return sectionInfoSec
+	case matchesStatus(status, opts.UATSignOffStatus):
+		return sectionUATSignOff
+	default:
+		return sectionOther
+	}
+}
+
+func stageName(kind sectionKind) string {
+	switch kind {
+	case sectionInDevelopment:
+		return "in_development"
+	case sectionInfoSec:
+		return "infosec"
+	case sectionUATSignOff:
+		return "uat_sign_off"
+	default:
+		return "other"
+	}
+}
+
+func buildStatusCounts(issues []ReportIssue) []StatusCount {
+	counts := map[string]int{}
+	for _, issue := range issues {
+		status := strings.TrimSpace(issue.Status)
+		if status == "" {
+			status = "Unknown"
+		}
+		counts[status]++
+	}
+	out := make([]StatusCount, 0, len(counts))
+	for status, count := range counts {
+		out = append(out, StatusCount{Status: status, Count: count})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return strings.ToLower(out[i].Status) < strings.ToLower(out[j].Status)
+	})
+	return out
+}
+
+func buildTeamCounts(issues []ReportIssue) []TeamCount {
+	index := map[string]int{}
+	var out []TeamCount
+	for _, issue := range issues {
+		team := strings.TrimSpace(issue.DeliveryTeam)
+		if team == "" {
+			team = "—"
+		}
+		idx, ok := index[team]
+		if !ok {
+			index[team] = len(out)
+			out = append(out, TeamCount{Team: team})
+			idx = index[team]
+		}
+		out[idx].Total++
+		switch issue.Stage {
+		case "in_development":
+			out[idx].InDevelopment++
+		case "infosec":
+			out[idx].InfoSec++
+		case "uat_sign_off":
+			out[idx].UATSignOff++
+		default:
+			out[idx].Other++
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Total != out[j].Total {
+			return out[i].Total > out[j].Total
+		}
+		return strings.ToLower(out[i].Team) < strings.ToLower(out[j].Team)
+	})
+	return out
+}
+
 func matchesStatus(status, target string) bool {
 	target = strings.TrimSpace(target)
-	return target != "" && status == target
+	return target != "" && strings.EqualFold(strings.TrimSpace(status), target)
 }
 
 type scopeDecision int
@@ -591,6 +728,9 @@ func firstNonEmpty(values ...string) string {
 
 func scopeLabel(s Scope) string {
 	var parts []string
+	if s.FullBoard {
+		parts = append(parts, "manager view (full board)")
+	}
 	if s.UserAccountID != "" {
 		u := s.UserDisplayName
 		if u == "" {
@@ -646,6 +786,9 @@ func buildIssueBase(bi BoardIssue, details IssueDetails, baseURL string, opts Op
 		Assignee:           firstNonEmpty(details.AssigneeID, bi.Assignee),
 		AssigneeName:       firstNonEmpty(details.AssigneeName, bi.AssigneeName),
 		IssueType:          firstNonEmpty(details.IssueType, bi.Type, bi.TypeID),
+		Priority:           firstNonEmpty(details.Priority, bi.Priority),
+		StoryPoints:        bi.StoryPoints,
+		Epic:               bi.Epic,
 		PlannedUAT:         details.PlannedUAT,
 		AmendedUAT:         details.AmendedUAT,
 		ActualUAT:          details.ActualUAT,
@@ -662,7 +805,7 @@ func buildIssueBase(bi BoardIssue, details IssueDetails, baseURL string, opts Op
 	return ri
 }
 
-func buildInDevIssue(bi BoardIssue, details IssueDetails, today time.Time, baseURL string, opts Options) ReportIssue {
+func buildIssueRow(bi BoardIssue, details IssueDetails, today time.Time, baseURL string, opts Options) ReportIssue {
 	ri := buildIssueBase(bi, details, baseURL, opts)
 
 	_, amendedOK := ParseDate(details.AmendedUAT)

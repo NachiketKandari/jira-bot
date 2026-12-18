@@ -48,30 +48,31 @@ Normalized model: `Dashboard{Title, TotalRows, Products map[normalizedKey]Produc
 
 ## A3. Evaluation (remaining ahead of target)
 
-`ccb.ordered_products` is the approval order, earliest first. `ccb.target_product` must appear in it.
+`ccb.ordered_products` is the approval order, earliest first. `ccb.target_product` must appear in it. `ccb.mode` selects one of two evaluation modes:
 
-- Each ordered product before the target contributes its configured metric:
+- **`ordered_list` (default):** each ordered product before the target contributes its configured metric:
   - `submitted` (default) -> `Submitted`
   - `total` -> `Total`
   - `approved_plus_submitted` -> `Approved + Submitted`
-- `remaining` = sum of that metric for all products strictly before `target_product` in `ordered_products`.
-- Products after the target do not contribute. The target product itself does not contribute to `remaining`.
-- `at_target = (remaining == 0)`.
-- A configured product missing from the dashboard is marked `Present=false`, contributes 0, and adds a warning; its hash entry still participates in snapshot ordering.
+  `remaining` = sum of that metric for all products strictly before `target_product` in `ordered_products`.
+- **`predecessor`:** only the watched product contributes. The watched product is `ccb.predecessor_product` when set (must appear before `target_product`), otherwise the product immediately before `target_product` in `ordered_products`. `remaining` = that product's configured metric (default `Submitted`). This is the queue-watch mode: keep polling the team ahead of you (for example OAO) until its submitted count reaches zero/near-zero, then notify.
+- Products after the target do not contribute. The target product itself does not contribute to `remaining` in either mode.
+- `at_target = (remaining == 0)`. A predecessor-mode mail names the watched product and mode.
+- A configured product missing from the dashboard is marked `Present=false`, contributes 0, and adds a warning; its hash entry still participates in snapshot ordering. (A missing predecessor row can mean the product drained to zero in the gadget, or a naming/filter mismatch; the warning is included in the notification.)
 - `ccb.product_aliases` maps a raw dashboard product label to a configured product name (both normalized).
 - `SnapshotHash` is a stable SHA-256 over ordered product keys and their counts (map-order independent).
 
 ## A4. Notification, edge triggering and state
 
-`ccb.notify_thresholds` is a list of non-negative integers (default `[3]`), sorted and deduplicated at evaluation time.
+`ccb.notify_thresholds` is a list of non-negative integers (default `[3]`), sorted and deduplicated at evaluation time. Set e.g. `[0, 2, 3]` to notify at each of those submitted levels in predecessor mode; a jump straight past several thresholds coalesces them into one mail.
 
 For each threshold `t`:
 
 - If `remaining > t`: delete any notified timestamp for `t` (re-arms the threshold if remaining later rises and falls again).
 - If `remaining <= t` and no timestamp exists for `t` (or `renotify_after > 0` and elapsed since last notification >= `renotify_after`), threshold `t` qualifies.
-- If one or more thresholds qualify, send one mail listing remaining, metric, thresholds reached, timestamp, and all ordered products with Approved/Submitted/Total/Distance (distance = target index - product index; negative = behind target).
+- If one or more thresholds qualify, send one mail listing remaining, metric, thresholds reached, timestamp, and all ordered products with Approved/Submitted/Total/Distance (distance = target index - product index; negative = behind target). In predecessor mode the body also shows the watched product/mode and the subject names the watched product.
 - Only after the mail client succeeds are qualifying thresholds recorded with `now`.
-- On a new local calendar day (`cycle_date` changes), the notified threshold map is reset.
+- On a new local calendar day (`cycle_date` changes), the notified threshold map is reset. Switching mode or watched product (`notification_key` changes) also clears the notified map so the new watch triggers normally.
 - If notification fails, the error is logged/returned; threshold state remains unnotified so the next tick retries.
 
 Persisted state (`ccb.state_file` JSON):
@@ -79,6 +80,7 @@ Persisted state (`ccb.state_file` JSON):
 ```json
 {
   "cycle_date": "YYYY-MM-DD",
+  "notification_key": "predecessor|OAO",
   "last_fetched_at": "...",
   "last_remaining": 0,
   "notified": {"3": "2026-12-17T10:00:00+05:30"},
@@ -136,38 +138,39 @@ GET /rest/greenhopper/1.0/xboard/plan/backlog/data.json
 
 - `selected_project_key`, `rapid_view_id`, `issue_limit`, raw `active_quick_filters` and endpoint come from `uat.*`.
 - `uat.scope.mode` selects the scope:
-  - `my_issues` (default): request sends `activeQuickFilters` from `uat.scope.quick_filters.only_my_issues` (default `95`), with raw `uat.active_quick_filters` as fallback; hidden board issues are skipped.
+  - `manager` (default): no quick filter is sent; the full board is included across every delivery team, workflow status, hidden issue and the user's own issues.
+  - `my_issues`: request sends `activeQuickFilters` from `uat.scope.quick_filters.only_my_issues` (default `95`), with raw `uat.active_quick_filters` as fallback; hidden board issues are skipped.
   - `mf_new`: no quick filter is sent; Delivery Team must be `MF New`.
   - `mf_legacy`: no quick filter is sent; Delivery Team must be `MF Legacy`, with raw Jira value `MF` mapped by `delivery_team_aliases` (`MF -> MF Legacy`).
-- Residual quick-filter/only-my-issues/user-account settings are ignored when mode is `mf_new` or `mf_legacy`, so switching only `mode` is safe.
-- Board parsing reads `issues[]`, `entityData.statuses` (with `status.name` fallback), `entityData.types` (with `type.name` fallback), `projects[]`, issue `assignee`/`assigneeName`, `typeId`, `projectId`, `hidden`/`done`, and `extraFields`.
+- Residual quick-filter/only-my-issues/user-account settings are ignored in `manager`, `mf_new` and `mf_legacy` modes, so switching only `mode` is safe.
+- Board parsing reads `issues[]`, `entityData.statuses` (with `status.name` fallback), `entityData.priorities` (with `priority.name` fallback), `entityData.types` (with `type.name` fallback), `projects[]`, issue `assignee`/`assigneeName`, `priorityId`, `estimateStatistic` (Story Points), `typeId`, `projectId`, `hidden`/`done`, and `extraFields`.
 - Extra fields use `id` (or `label` fallback), clean HTML tags/entities from `html`, fall back to `text`, and ignore the `status` entry.
 - Status resolution order: `entityData.statuses[statusId]` -> `extraFields` status entry name/text -> embedded `status.name` -> `Unknown` (warning). Duplicate issue keys are skipped.
 - Board response returned count >= `issue_limit` adds a truncation warning.
 
 ## B2. Classification and scope
 
-Statuses are matched by configured names (`uat.statuses.*`):
+All scoped issues across every workflow status are detail-fetched and included in the complete manager table and breakdown counts. For the focused risk tables, statuses are matched case-insensitively against configured names (`uat.statuses.*`):
 
-- `In Development` -> per-issue details fetched; date buckets computed.
-- `InfoSec` -> per-issue details fetched; shown with developer, Actual UAT Date, InfoSec Sign-Off Date.
-- `UAT Sign-Off` -> per-issue details fetched; shown with developer, Actual UAT Date, InfoSec Sign-Off Date.
-- Other statuses are not included in these three sections.
+- `In Development` -> UAT date buckets computed.
+- `InfoSec` -> shown in InfoSec section with developer, team, priority, UAT dates, InfoSec status and InfoSec Sign-Off Date.
+- `UAT Sign-Off` -> shown in UAT Sign-Off section with the same enriched columns.
+- Other statuses (In Testing, IN UAT, UAT Wait, Dev Hold, New, Accepted, Rejected, Confirmed Reject, Done, etc.) appear in All Scoped Issues, Status Breakdown and Team Breakdown.
 
 Optional `uat.scope` filters issues. Empty/false/[] dimensions do not restrict:
 
-- **Mode:** `my_issues` uses the quick filter and skips hidden issues; `mf_new` filters Delivery Team `MF New`; `mf_legacy` filters Delivery Team `MF Legacy` via alias `MF`.
+- **Mode:** `manager` uses the full board with all teams/statuses/my issues; `my_issues` uses the quick filter and skips hidden issues; `mf_new` filters Delivery Team `MF New`; `mf_legacy` filters Delivery Team `MF Legacy` via alias `MF`.
 - **User:** in `my_issues`, board `assignee` (or details `issue_summary_assignee_<id>` when board value is absent) must equal `scope.user.account_id` case-insensitively.
 - **Project:** issue project key (from `projects` or key prefix) must equal `scope.project_key` case-insensitively.
-- **Issue types:** matches issue type name/id. Board values are checked first; for tracked issues with no board type name match (including typeId-only), per-issue details `type-val` can resolve the match.
-- **Delivery team, business feature, request category, product:** board `extraFields` are checked first. If missing on a tracked issue, the per-issue details HTML is checked (all tracked sections are detail-fetched). Delivery-team raw values may be mapped through `delivery_team_aliases` before matching/report display.
+- **Issue types:** matches issue type name/id. Board values are checked first; for scoped issues with no board type name match (including typeId-only), per-issue details `type-val` can resolve the match.
+- **Delivery team, business feature, request category, product:** board `extraFields` are checked first. If missing, the per-issue details HTML is checked (all scoped issues are detail-fetched). Delivery-team raw values may be mapped through `delivery_team_aliases` before matching/report display. Multiple `delivery_team` values combine with OR, so a manager can select e.g. `[MF New, MF Legacy]`.
 - Invalid/empty scope list entries, unknown mode, mode/field conflicts, alias duplicates, missing required field ids, or misconfigured `display_name` fail config validation.
 
 The dashboard header displays active scope components (`Scope: ...`).
 
 ## B3. Per-issue details extraction
 
-All tracked issues (In Development, InfoSec, UAT Sign-Off) make `GET /secure/AjaxIssueAction!default.jspa?issueKey=<key>&decorator=none&prefetch=false&shouldUpdateCurrentProject=true&loadFields=false&_=<millis>`.
+All scoped issues make `GET /secure/AjaxIssueAction!default.jspa?issueKey=<key>&decorator=none&prefetch=false&shouldUpdateCurrentProject=true&loadFields=false&_=<millis>`.
 
 - **Dates panel** (`datesmodule` in right or left panels): for each configured field id, locate element `id="<field>-val"` and extract only within that element (must stop at its matching close tag).
   1. Prefer `<time datetime="...">` on the field element (if itself `<time>`) or nested `<time>` tags.
@@ -176,8 +179,9 @@ All tracked issues (In Development, InfoSec, UAT Sign-Off) make `GET /secure/Aja
   - Ignore `data-title`, `data-datetime`, `data-id`, longer field ids, and siblings.
   - Accept ISO dates/date-time prefixes (`2026-09-28`, `2026-09-21T13:23:15+0530`), `DD/Mon/YY` (`28/Sep/26`), day-first `DD/MM/YYYY` (`22/06/2026` -> 2026-06-22), with optional time suffix (`21/Sep/26 1:23 PM`). Invalid dates remain raw and produce report notes.
 - **InfoSec Sign-Off Date** (optional `uat.fields.infosec_signoff_date`): checked in both dates and details panels; empty config/field yields empty value displayed as `—`.
-- **Details panel** (`details-module`): extract inner text for InfoSec status, Delivery Team, Business Feature, Request Category, optional Product, and issue type (`type-val`).
+- **Details panel** (`details-module`): extract inner text for InfoSec status, Delivery Team, Business Feature, Request Category, optional Product, issue type (`type-val`) and priority (`priority-val`).
 - **People panel** (`peoplemodule`): assignee id from boundary-safe `id="issue_summary_assignee_<id>"` and assignee display text from `assignee-val`.
+- Priority falls back from details `priority-val` to board `priorityId`; Story Points come from board `estimateStatistic`.
 
 ## B4. Date semantics and sections
 
@@ -193,22 +197,25 @@ All tracked issues (In Development, InfoSec, UAT Sign-Off) make `GET /secure/Aja
   - `UAT Miss`: effective date < today;
   - `Due Today`: effective date == today;
   - `UAT Window`: effective date within lookahead window;
+  - `Future UAT`: effective date beyond the lookahead window;
   - `No UAT Date`: no valid planned/amended date;
-  - future effective date beyond window is omitted from sections but still counted in In Development;
   - fetch/parse failures -> `Fetch Failed`;
   - invalid raw planned/amended dates add notes (e.g. invalid amended date fell back to planned).
 - Sorting: date sections by effective date then numeric-aware key (`MRW-99` before `MRW-100`); no-date and failed sections by key.
-- `InfoSec` and `UAT Sign-Off` rows preserve board order, show Actual UAT Date and InfoSec Sign-Off Date, and never enter In-Development date buckets.
-- Failed per-issue fetches from any tracked section go to `Fetch Failed` (and are excluded from that section's rows).
+- `InfoSec` and `UAT Sign-Off` rows preserve board order, show full dates/InfoSec fields, and never enter In-Development date buckets.
+- Failed per-issue fetches from any scoped status go to `Fetch Failed` (and are excluded from their risk section's rows); failed rows still appear in `All Scoped Issues` with board data and failure notes.
+- Status and delivery-team breakdown counts are derived from all scoped issues.
 
 ## B5. Dashboard output
 
-Self-contained HTML file (inline CSS and inline JS, no external assets) written atomically to `uat.output_path` (or `-output`). The header includes a Developer filter (per-assignee checkboxes + Select all / Clear all) that filters all table rows live, updates summary card counts, and shows a "No issues match selected developers" row for emptied tables. Sections:
+Self-contained HTML file (inline CSS and inline JS, no external assets) written atomically to `uat.output_path` (or `-output`). The header includes an interactive filter panel (Developer, Delivery Team, Status, Issue Type, Priority, Business Feature, Request Category, Product + search, with per-group checkboxes, counts, Select all/Clear all) that filters all table rows live, updates breakdown/summary-card counts, preserves filter state in print view, and shows a "No issues match selected filters" row for emptied tables. Sections:
 
-1. Header: title, generated timestamp, today, lookahead window, scope label, warnings.
-2. Summary cards: In Development, UAT Miss, Due Today, UAT Window, No UAT Date, InfoSec, UAT Sign-Off, Fetch Failed.
-3. UAT Miss, Due Today, UAT Window, No UAT Date issue tables (Key linked to Jira, Summary, Developer, Status, Planned UAT, Amended UAT, Actual UAT, Effective UAT with source badge/notes, Delta). There is no separate "Open in Jira" column.
-4. InfoSec and UAT Sign-Off tables (Key linked to Jira, Summary, Developer, Status, Actual UAT, InfoSec Sign-Off Date).
-5. Fetch Failed table (Key linked to Jira, Summary, Error).
+1. Header: title, generated timestamp, today, lookahead window, scope label, filters, warnings.
+2. Summary cards: All Scoped Issues, In Development, UAT Miss, Due Today, UAT Window, Future UAT, No UAT Date, InfoSec, UAT Sign-Off, Fetch Failed.
+3. Manager Breakdown: Status Breakdown and Delivery Team Breakdown (Total / In Development / InfoSec / UAT Sign-Off / Other).
+4. All Scoped Issues table covering every status/team: Key (linked to Jira), Summary, Status, Developer, Issue Type, Priority, Story Points, Delivery Team, Epic, Planned UAT, Amended UAT, Actual UAT, Effective UAT with source badge/notes, Delta, InfoSec Status, InfoSec Sign-Off Date, Request Category, Business Feature, Product. There is no separate "Open in Jira" column.
+5. UAT Miss, Due Today, UAT Window, Future UAT and No UAT Date issue tables (Key linked to Jira, Summary, Developer, Issue Type, Priority, Delivery Team, Status, Planned UAT, Amended UAT, Actual UAT, Effective UAT with source badge/notes, Delta).
+6. InfoSec and UAT Sign-Off tables with the same enriched columns plus InfoSec Status and InfoSec Sign-Off Date.
+7. Fetch Failed table (Key linked to Jira, Summary, Developer, Delivery Team, Status, Error).
 
 All Jira-derived strings are escaped via `html/template`. The CLI prints the output path and summary counts; exit code 0 on success (even with zero issues), 1 on config/fetch/parse/write error.

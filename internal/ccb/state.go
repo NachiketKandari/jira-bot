@@ -12,6 +12,7 @@ import (
 // State is the persisted monitor state.
 type State struct {
 	CycleDate           string            `json:"cycle_date,omitempty"`
+	NotificationKey     string            `json:"notification_key,omitempty"`
 	LastFetchedAt       time.Time         `json:"last_fetched_at,omitempty"`
 	LastRemaining       *int              `json:"last_remaining,omitempty"`
 	Notified            map[int]time.Time `json:"notified,omitempty"`

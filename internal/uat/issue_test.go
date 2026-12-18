@@ -123,6 +123,7 @@ func TestParseIssueDetailsScopingBoundaries(t *testing.T) {
 func TestParseIssueDetailsWithDimensionFields(t *testing.T) {
 	detailsHTML := `<div>
 	  <span id="type-val" class="value"> Story </span>
+	  <span id="priority-val" class="value"> High </span>
 	  <div id="customfield_10401-val"> MF New </div>
 	  <div id="customfield_10338-val"> MF </div>
 	  <div id="customfield_10409-val"> Technical Improvements </div>
@@ -146,7 +147,7 @@ func TestParseIssueDetailsWithDimensionFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.IssueType != "Story" || got.DeliveryTeam != "MF New" || got.BusinessFeature != "MF" ||
+	if got.IssueType != "Story" || got.Priority != "High" || got.DeliveryTeam != "MF New" || got.BusinessFeature != "MF" ||
 		got.RequestCategory != "Technical Improvements" || got.InfoSecStatus != "Required-Pending" ||
 		got.AssigneeID != "12345" || got.AssigneeName != "Test User" {
 		t.Fatalf("unexpected details: %+v", got)

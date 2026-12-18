@@ -251,6 +251,132 @@ func TestMonitorOnceNotifyDedupeRearmRenotify(t *testing.T) {
 	}
 }
 
+func TestMonitorPredecessorThresholdsZeroTwoThree(t *testing.T) {
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	base := time.Date(2026, 12, 16, 11, 40, 0, 0, time.FixedZone("IST", 5*3600+1800))
+	clk := &fakeClock{now: base}
+	policy := monitorPolicy()
+	policy.Mode = "predecessor"
+	policy.OrderedProducts = []string{"Alpha", "Gamma", "MF-FI"}
+	policy.TargetProduct = "MF-FI"
+	policy.PredecessorProduct = "Alpha"
+	policy.NotifyThresholds = []int{0, 2, 3}
+	submitted := 3
+	src := &fakeSource{fn: func(call int, ctx context.Context) ([]byte, error) {
+		return dashboardBytes(
+			testProduct{Name: "Alpha", Approved: 10 - submitted, Submitted: submitted, Total: 10},
+			testProduct{Name: "Gamma", Approved: 0, Submitted: 5, Total: 5},
+			testProduct{Name: "MF-FI", Approved: 0, Submitted: 0, Total: 0},
+		), nil
+	}}
+	notifier := &fakeNotifier{}
+	m := &Monitor{
+		Policy: policy, Source: src, Notifier: notifier, Clock: clk,
+		StatePath: statePath, Once: true,
+	}
+	runTick := func(sub int, advance time.Duration) {
+		t.Helper()
+		submitted = sub
+		clk.now = clk.now.Add(advance)
+		if err := m.Run(context.Background()); err != nil {
+			t.Fatalf("Run submitted=%d: %v", sub, err)
+		}
+	}
+	runTick(3, 0)
+	if len(notifier.msgs) != 1 || !strings.Contains(notifier.msgs[0].subject, "Alpha: 3 submitted") {
+		t.Fatalf("at 3 messages = %+v", notifier.msgs)
+	}
+	runTick(2, time.Minute)
+	if len(notifier.msgs) != 2 || !strings.Contains(notifier.msgs[1].subject, "Alpha: 2 submitted") {
+		t.Fatalf("at 2 messages = %+v", notifier.msgs)
+	}
+	runTick(0, time.Minute)
+	if len(notifier.msgs) != 3 || !strings.Contains(notifier.msgs[2].subject, "Alpha: 0 submitted") {
+		t.Fatalf("at 0 messages = %+v", notifier.msgs)
+	}
+	if !strings.Contains(notifier.msgs[2].body, "Threshold(s) reached: 0") {
+		t.Errorf("threshold 0 notification body = %q", notifier.msgs[2].body)
+	}
+	runTick(0, time.Minute)
+	if len(notifier.msgs) != 3 {
+		t.Fatalf("unchanged zero should not resend: %+v", notifier.msgs)
+	}
+	runTick(4, time.Minute) // re-arm all thresholds
+	runTick(2, time.Minute)
+	if len(notifier.msgs) != 4 || !strings.Contains(notifier.msgs[3].body, "Threshold(s) reached: 2, 3") {
+		t.Fatalf("re-cross at 2 messages = %+v", notifier.msgs)
+	}
+}
+
+func TestMonitorModeChangeResetsNotificationDedupe(t *testing.T) {
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	base := time.Date(2026, 12, 16, 11, 40, 0, 0, time.FixedZone("IST", 5*3600+1800))
+	if err := saveState(statePath, State{
+		CycleDate:       "2026-12-16",
+		NotificationKey: "ordered_list|",
+		Notified:        map[int]time.Time{3: base.Add(-time.Hour)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	policy := monitorPolicy()
+	policy.Mode = "predecessor"
+	policy.OrderedProducts = []string{"Alpha", "MF-FI"}
+	policy.TargetProduct = "MF-FI"
+	policy.PredecessorProduct = "Alpha"
+	notifier := &fakeNotifier{}
+	m := &Monitor{
+		Policy:   policy,
+		Source:   &fakeSource{fn: func(call int, ctx context.Context) ([]byte, error) { return threeAway(), nil }},
+		Notifier: notifier, Clock: &fakeClock{now: base}, StatePath: statePath, Once: true,
+	}
+	if err := m.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(notifier.msgs) != 1 {
+		t.Fatalf("mode change should re-arm dedupe and notify; messages=%d", len(notifier.msgs))
+	}
+	st, err := loadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.NotificationKey != "predecessor|Alpha" {
+		t.Errorf("NotificationKey = %q", st.NotificationKey)
+	}
+}
+
+func TestMonitorPredecessorModeNotification(t *testing.T) {
+	dir := t.TempDir()
+	base := time.Date(2026, 12, 16, 11, 40, 0, 0, time.FixedZone("IST", 5*3600+1800))
+	policy := monitorPolicy()
+	policy.Mode = "predecessor"
+	policy.OrderedProducts = []string{"Alpha", "MF-FI"}
+	policy.TargetProduct = "MF-FI"
+	policy.PredecessorProduct = "Alpha"
+	notifier := &fakeNotifier{}
+	m := &Monitor{
+		Policy:   policy,
+		Source:   &fakeSource{fn: func(call int, ctx context.Context) ([]byte, error) { return threeAway(), nil }},
+		Notifier: notifier, Clock: &fakeClock{now: base}, StatePath: filepath.Join(dir, "state.json"), Once: true,
+	}
+	if err := m.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(notifier.msgs) != 1 {
+		t.Fatalf("notifications = %d, want 1", len(notifier.msgs))
+	}
+	msg := notifier.msgs[0]
+	if msg.subject != "[Alert] Alpha: 2 submitted away from MF-FI" {
+		t.Errorf("subject = %q", msg.subject)
+	}
+	for _, want := range []string{"Watched product: Alpha", "Mode: predecessor", "Remaining: 2"} {
+		if !strings.Contains(msg.body, want) {
+			t.Errorf("body missing %q:\n%s", want, msg.body)
+		}
+	}
+}
+
 func TestMonitorCycleDateResetAndCorruptState(t *testing.T) {
 	dir := t.TempDir()
 	statePath := filepath.Join(dir, "state.json")

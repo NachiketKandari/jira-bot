@@ -29,6 +29,12 @@ ccb:
   number_to_show: 50
   cache_buster: true
 
+  # Evaluation mode:
+  #   ordered_list - sum the metric across every product ahead of target_product
+  #   predecessor  - watch only the product immediately before target_product,
+  #                  or ccb.predecessor_product when explicitly configured
+  mode: ordered_list
+  predecessor_product: ""
   # Approval order, earliest to latest. The list should end at the product
   # you are waiting for (the target). Edit this list for your environment.
   ordered_products:
@@ -42,14 +48,15 @@ ccb:
   product_aliases: {}
   metric: submitted
   subject_prefix: "[Alert]"
-  # Send one mail when the remaining submitted count ahead of the target reaches
-  # each threshold.
+  # Send one mail when the remaining metric ahead of the target reaches each
+  # threshold. In predecessor mode e.g. [0, 2, 3] fires at 3, 2 and 0.
   notify_thresholds: [3]
 
   poll:
     min_interval: 1m
-    # Remaining = sum of Submitted counts for products ahead of target_product.
-    # The first rule whose max_remaining >= remaining wins.
+    # Remaining = Submitted count ahead of target_product (sum in ordered_list
+    # mode, watched product only in predecessor mode). The first rule whose
+    # max_remaining >= remaining wins.
     schedule:
       - max_remaining: 0
         interval: 1m
@@ -111,12 +118,16 @@ uat:
     request_category: customfield_10409
     product: ""              # set if the Product field exists on the issue screen
   # Ticket scope. mode must be one of:
+  #   manager    - full board (no quick filter): every delivery team, every
+  #                workflow status and my issues are included for a team-wide
+  #                manager view; optional filters below narrow the board
   #   my_issues  - activeQuickFilters=95 (My Issues quick filter); hidden issues skipped
   #   mf_new     - Delivery Team = "MF New"
   #   mf_legacy  - Delivery Team = "MF Legacy" (raw Jira value "MF" aliased below)
-  # Case/space/hyphen variants (e.g. "MF New", "mf-legacy") are accepted.
+  # Case/space/hyphen variants (e.g. "MF New", "mf-legacy", "full-board") are accepted.
+  # Manager mode ignores residual my-issues user/quick-filter settings.
   scope:
-    mode: my_issues
+    mode: manager
     user:
       # Jira account/employee id matched against board issue assignee.
       account_id: ""
@@ -124,13 +135,13 @@ uat:
       # Optional legacy flag; my_issues mode implies only-my-issues behavior.
       only_my_issues: false
     quick_filters:
-      # Opaque Jira quick-filter id used in my_issues mode (ignored in MF modes).
+      # Opaque Jira quick-filter id used in my_issues mode (ignored in manager/MF modes).
       only_my_issues: "95"
     # Project / issue-type narrowing (optional in all modes).
     project_key: ""
     issue_types: []          # names or type ids, e.g. Story or 10001
-    # Additional narrowing in my_issues mode; MF modes set delivery_team from mode.
-    delivery_team: []
+    # Optional narrowing in all modes; MF modes set delivery_team from mode.
+    delivery_team: []        # e.g. [MF New, MF Legacy] to show both teams in manager mode
     delivery_team_aliases:
       "MF": "MF Legacy"      # captured raw value for MF legacy
     business_feature: []     # e.g. MF

@@ -104,8 +104,8 @@ func run(cfgPath, outputOverride, nowFlag string) error {
 
 	fmt.Printf("UAT dashboard: %s\n", outPath)
 	fmt.Printf("today: %s; window: %s\n", rep.Today, rep.WindowLabel)
-	fmt.Printf("in development: %d; UAT miss: %d; due today: %d; window: %d; no date: %d\n",
-		rep.Counts.InDevelopment, rep.Counts.UATMiss, rep.Counts.DueToday, rep.Counts.UATWindow, rep.Counts.NoUATDate)
+	fmt.Printf("all scoped issues: %d; in development: %d; UAT miss: %d; due today: %d; window: %d; future: %d; no date: %d\n",
+		rep.Counts.Total, rep.Counts.InDevelopment, rep.Counts.UATMiss, rep.Counts.DueToday, rep.Counts.UATWindow, rep.Counts.FutureUAT, rep.Counts.NoUATDate)
 	fmt.Printf("infosec: %d; UAT sign-off: %d; fetch failures: %d\n",
 		rep.Counts.InfoSec, rep.Counts.UATSignOff, rep.Counts.FetchFailed)
 	for _, w := range rep.Warnings {

@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"jira-automation/internal/config"
 )
 
 // Source fetches the raw CCB dashboard response.
@@ -107,6 +109,15 @@ func (m *Monitor) Run(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("evaluate dashboard: %w", err)
 		}
+		notificationKey := ev.Mode + "|" + ev.WatchProduct
+		previousKey := st.NotificationKey
+		if previousKey == "" {
+			// State written before notification_key existed was ordered_list mode.
+			previousKey = config.CCBModeOrderedList + "|"
+		}
+		if previousKey != notificationKey {
+			notified = map[int]time.Time{}
+		}
 
 		thresholds := uniqueSortedThresholds(m.Policy.NotifyThresholds)
 		var qualifying []int
@@ -133,6 +144,7 @@ func (m *Monitor) Run(ctx context.Context) error {
 				logger.Error("ccb notification failed", "error", nerr, "remaining", ev.Remaining)
 				st.Notified = notified
 				st.CycleDate = today
+				st.NotificationKey = notificationKey
 				st.LastFetchedAt = now
 				rem := ev.Remaining
 				st.LastRemaining = &rem
@@ -158,6 +170,7 @@ func (m *Monitor) Run(ctx context.Context) error {
 		}
 
 		st.CycleDate = today
+		st.NotificationKey = notificationKey
 		st.Notified = notified
 		st.LastFetchedAt = now
 		rem := ev.Remaining
@@ -261,10 +274,18 @@ func formatNotification(ev Evaluation, p Policy, thresholds []int, now time.Time
 	if prefix == "" {
 		prefix = "[Alert]"
 	}
-	subject = fmt.Sprintf("%s %d %s away from %s", prefix, ev.Remaining, word, ev.Target)
+	if ev.Mode == config.CCBModePredecessor && ev.WatchProduct != "" {
+		subject = fmt.Sprintf("%s %s: %d %s away from %s", prefix, ev.WatchProduct, ev.Remaining, word, ev.Target)
+	} else {
+		subject = fmt.Sprintf("%s %d %s away from %s", prefix, ev.Remaining, word, ev.Target)
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Approval status update\n")
 	fmt.Fprintf(&b, "Target: %s\n", ev.Target)
+	if ev.Mode == config.CCBModePredecessor && ev.WatchProduct != "" {
+		fmt.Fprintf(&b, "Watched product: %s\n", ev.WatchProduct)
+		fmt.Fprintf(&b, "Mode: predecessor\n")
+	}
 	fmt.Fprintf(&b, "Remaining: %d %s away\n", ev.Remaining, word)
 	fmt.Fprintf(&b, "Metric: %s\n", p.Metric)
 	fmt.Fprintf(&b, "Threshold(s) reached: %s\n", joinInts(thresholds))

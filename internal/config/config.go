@@ -58,25 +58,31 @@ type Auth struct {
 }
 
 type CCB struct {
-	DashboardEndpoint string            `yaml:"dashboard_endpoint"`
-	FilterID          string            `yaml:"filter_id"`
-	XStatType         string            `yaml:"x_stat_type"`
-	YStatType         string            `yaml:"y_stat_type"`
-	SortDirection     string            `yaml:"sort_direction"`
-	SortBy            string            `yaml:"sort_by"`
-	NumberToShow      int               `yaml:"number_to_show"`
-	CacheBuster       bool              `yaml:"cache_buster"`
-	OrderedProducts   []string          `yaml:"ordered_products"`
-	TargetProduct     string            `yaml:"target_product"`
-	ProductAliases    map[string]string `yaml:"product_aliases"`
-	Metric            string            `yaml:"metric"`
-	SubjectPrefix     string            `yaml:"subject_prefix"`
-	NotifyThresholds  []int             `yaml:"notify_thresholds"`
-	Poll              CCBPoll           `yaml:"poll"`
-	ErrorBackoffInit  Duration          `yaml:"error_backoff_initial"`
-	ErrorBackoffMax   Duration          `yaml:"error_backoff_max"`
-	RenotifyAfter     Duration          `yaml:"renotify_after"`
-	StateFile         string            `yaml:"state_file"`
+	DashboardEndpoint string `yaml:"dashboard_endpoint"`
+	FilterID          string `yaml:"filter_id"`
+	XStatType         string `yaml:"x_stat_type"`
+	YStatType         string `yaml:"y_stat_type"`
+	SortDirection     string `yaml:"sort_direction"`
+	SortBy            string `yaml:"sort_by"`
+	NumberToShow      int    `yaml:"number_to_show"`
+	CacheBuster       bool   `yaml:"cache_buster"`
+	// Mode selects how products ahead of the target are evaluated:
+	// ordered_list (default) sums the metric across all products ahead of the
+	// target; predecessor watches only the product immediately ahead (or the
+	// explicitly configured predecessor_product).
+	Mode               string            `yaml:"mode"`
+	PredecessorProduct string            `yaml:"predecessor_product"`
+	OrderedProducts    []string          `yaml:"ordered_products"`
+	TargetProduct      string            `yaml:"target_product"`
+	ProductAliases     map[string]string `yaml:"product_aliases"`
+	Metric             string            `yaml:"metric"`
+	SubjectPrefix      string            `yaml:"subject_prefix"`
+	NotifyThresholds   []int             `yaml:"notify_thresholds"`
+	Poll               CCBPoll           `yaml:"poll"`
+	ErrorBackoffInit   Duration          `yaml:"error_backoff_initial"`
+	ErrorBackoffMax    Duration          `yaml:"error_backoff_max"`
+	RenotifyAfter      Duration          `yaml:"renotify_after"`
+	StateFile          string            `yaml:"state_file"`
 }
 
 type CCBPoll struct {
@@ -150,11 +156,18 @@ type UATFields struct {
 	Product            string `yaml:"product"`
 }
 
+// CCB evaluation modes.
+const (
+	CCBModeOrderedList = "ordered_list"
+	CCBModePredecessor = "predecessor"
+)
+
 // UAT scope mode values.
 const (
 	UATScopeModeMyIssues = "my_issues"
 	UATScopeModeMFNew    = "mf_new"
 	UATScopeModeMFLegacy = "mf_legacy"
+	UATScopeModeManager  = "manager"
 )
 
 type UATScope struct {
@@ -202,6 +215,7 @@ func Default() *Config {
 			SortBy:            "total",
 			NumberToShow:      50,
 			CacheBuster:       true,
+			Mode:              CCBModeOrderedList,
 			OrderedProducts: []string{
 				"Product A", "Product B", "Target Product",
 			},
@@ -251,7 +265,7 @@ func Default() *Config {
 				RequestCategory: "customfield_10409",
 			},
 			Scope: UATScope{
-				Mode:         UATScopeModeMyIssues,
+				Mode:         UATScopeModeManager,
 				QuickFilters: UATQuickFilters{OnlyMyIssues: "95"},
 			},
 			WeekendLookahead: true,
@@ -320,8 +334,15 @@ func (c *Config) normalize() {
 	trim(&c.CCB.SortDirection)
 	trim(&c.CCB.SortBy)
 	trim(&c.CCB.TargetProduct)
+	trim(&c.CCB.PredecessorProduct)
 	trim(&c.CCB.Metric)
 	trim(&c.CCB.SubjectPrefix)
+	c.CCB.Mode = NormalizeCCBMode(c.CCB.Mode)
+	// Setting predecessor_product without explicitly choosing a mode implies
+	// predecessor mode.
+	if c.CCB.Mode == CCBModeOrderedList && c.CCB.PredecessorProduct != "" {
+		c.CCB.Mode = CCBModePredecessor
+	}
 	trim(&c.CCB.StateFile)
 	normalizeStrings(c.CCB.OrderedProducts)
 	c.CCB.ProductAliases = normalizeAliases(c.CCB.ProductAliases)
@@ -357,12 +378,35 @@ func (c *Config) normalize() {
 	c.UAT.Scope.Mode = NormalizeUATScopeMode(c.UAT.Scope.Mode)
 }
 
+// NormalizeCCBMode accepts common spellings such as "ordered-list",
+// "list", "predecessor" or "previous" and returns the canonical mode.
+func NormalizeCCBMode(s string) string {
+	normalized := strings.ToLower(strings.TrimSpace(s))
+	normalized = strings.NewReplacer("_", " ", "-", " ").Replace(normalized)
+	normalized = strings.Join(strings.Fields(normalized), " ")
+	switch normalized {
+	case "", "ordered list", "list", "watch list", "all ahead":
+		return CCBModeOrderedList
+	case "predecessor", "previous", "single", "single product", "queue":
+		return CCBModePredecessor
+	default:
+		return strings.ReplaceAll(normalized, " ", "_")
+	}
+}
+
 // NormalizeUATScopeMode accepts common spellings such as "My Issues",
-// "mf-new" or "MF Legacy" and returns the canonical snake_case mode.
+// "mf-new", "MF Legacy", "manager" or "full-board" and returns the canonical
+// snake_case mode.
 func NormalizeUATScopeMode(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.NewReplacer("_", " ", "-", " ").Replace(s)
-	return strings.Join(strings.Fields(s), "_")
+	normalized := strings.Join(strings.Fields(s), "_")
+	switch normalized {
+	case "all", "full", "full_board", "team", "manager_view":
+		return UATScopeModeManager
+	default:
+		return normalized
+	}
 }
 
 func normalizeStrings(values []string) {
@@ -419,8 +463,38 @@ func (c *Config) Validate() error {
 		}
 		seen[k] = true
 	}
-	if !seen[NormalizeProduct(c.CCB.TargetProduct)] {
+	targetIndex := -1
+	for i, p := range c.CCB.OrderedProducts {
+		if NormalizeProduct(p) == NormalizeProduct(c.CCB.TargetProduct) {
+			targetIndex = i
+			break
+		}
+	}
+	if targetIndex < 0 {
 		return fmt.Errorf("config: ccb.target_product %q is not in ccb.ordered_products", c.CCB.TargetProduct)
+	}
+	switch c.CCB.Mode {
+	case CCBModeOrderedList:
+	case CCBModePredecessor:
+		if c.CCB.PredecessorProduct != "" {
+			predIndex := -1
+			for i, p := range c.CCB.OrderedProducts {
+				if NormalizeProduct(p) == NormalizeProduct(c.CCB.PredecessorProduct) {
+					predIndex = i
+					break
+				}
+			}
+			if predIndex < 0 {
+				return fmt.Errorf("config: ccb.predecessor_product %q is not in ccb.ordered_products", c.CCB.PredecessorProduct)
+			}
+			if predIndex >= targetIndex {
+				return fmt.Errorf("config: ccb.predecessor_product %q must appear before ccb.target_product %q in ccb.ordered_products", c.CCB.PredecessorProduct, c.CCB.TargetProduct)
+			}
+		} else if targetIndex == 0 {
+			return fmt.Errorf("config: ccb.mode predecessor requires a product before ccb.target_product %q in ccb.ordered_products or an explicit ccb.predecessor_product", c.CCB.TargetProduct)
+		}
+	default:
+		return fmt.Errorf("config: ccb.mode must be ordered_list or predecessor, got %q", c.CCB.Mode)
 	}
 	if c.CCB.Metric != "submitted" && c.CCB.Metric != "total" && c.CCB.Metric != "approved_plus_submitted" {
 		return fmt.Errorf("config: ccb.metric must be submitted, total or approved_plus_submitted, got %q", c.CCB.Metric)
@@ -496,6 +570,9 @@ func (c *Config) Validate() error {
 		if c.UAT.Scope.QuickFilters.OnlyMyIssues == "" && c.UAT.Scope.User.AccountID == "" && c.UAT.ActiveQuickFilters == "" {
 			return errors.New("config: uat.scope.mode my_issues requires uat.scope.quick_filters.only_my_issues, uat.scope.user.account_id or uat.active_quick_filters")
 		}
+	case UATScopeModeManager:
+		// Manager mode reads the full board without a quick filter. Explicit
+		// scope filters (delivery_team, business_feature, ...) may still narrow it.
 	case UATScopeModeMFNew, UATScopeModeMFLegacy:
 		if c.UAT.Fields.DeliveryTeam == "" {
 			return errors.New("config: uat.scope.mode mf_new/mf_legacy requires uat.fields.delivery_team")
@@ -516,7 +593,7 @@ func (c *Config) Validate() error {
 			}
 		}
 	default:
-		return fmt.Errorf("config: uat.scope.mode must be my_issues, mf_new or mf_legacy, got %q", c.UAT.Scope.Mode)
+		return fmt.Errorf("config: uat.scope.mode must be my_issues, mf_new, mf_legacy or manager, got %q", c.UAT.Scope.Mode)
 	}
 	for _, list := range []struct {
 		key    string

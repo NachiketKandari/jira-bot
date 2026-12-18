@@ -42,6 +42,36 @@ func TestResolveUATScopeModes(t *testing.T) {
 		}
 	})
 
+	t.Run("manager uses full board and clears residual my-issues scope", func(t *testing.T) {
+		cfg := config.Default()
+		cfg.UAT.Scope.Mode = config.UATScopeModeManager
+		cfg.UAT.Scope.User.AccountID = "12345"
+		cfg.UAT.Scope.User.DisplayName = "Test User"
+		cfg.UAT.Scope.User.OnlyMyIssues = true
+		cfg.UAT.Scope.QuickFilters.OnlyMyIssues = "95"
+		cfg.UAT.ActiveQuickFilters = "95"
+		cfg.UAT.Scope.DeliveryTeams = []string{"MF New", "MF Legacy"}
+		cfg.UAT.Scope.ProjectKey = "MRW"
+		cfg.UAT.Scope.RequestCategories = []string{"Technical Improvements"}
+
+		scope, qf := resolveUATScope(cfg)
+		if qf != "" {
+			t.Fatalf("activeQuickFilters = %q, want empty", qf)
+		}
+		if scope.OnlyMyIssues || scope.ActiveQuickFilter {
+			t.Fatalf("flags should be false: %+v", scope)
+		}
+		if scope.UserAccountID != "" || scope.UserDisplayName != "" {
+			t.Fatalf("residual my-issues user scope should be cleared: %+v", scope)
+		}
+		if !reflect.DeepEqual(scope.DeliveryTeams, []string{"MF New", "MF Legacy"}) {
+			t.Fatalf("delivery teams = %v", scope.DeliveryTeams)
+		}
+		if scope.ProjectKey != "MRW" || len(scope.RequestCategories) != 1 {
+			t.Fatalf("explicit filters were not preserved: %+v", scope)
+		}
+	})
+
 	t.Run("mf new filters delivery team and clears quick filter", func(t *testing.T) {
 		cfg := config.Default()
 		cfg.UAT.Scope.Mode = config.UATScopeModeMFNew

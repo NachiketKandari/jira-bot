@@ -19,14 +19,19 @@ type PollRule struct {
 
 // Policy configures evaluation, notification and polling behavior.
 type Policy struct {
-	OrderedProducts  []string
-	TargetProduct    string
-	ProductAliases   map[string]string
-	Metric           string
-	SubjectPrefix    string
-	NotifyThresholds []int
-	Schedule         []PollRule
-	MinInterval      time.Duration
+	// Mode is ordered_list (default) or predecessor. In predecessor mode only
+	// PredecessorProduct (or the product immediately before TargetProduct in
+	// OrderedProducts when empty) contributes to Remaining.
+	Mode               string
+	PredecessorProduct string
+	OrderedProducts    []string
+	TargetProduct      string
+	ProductAliases     map[string]string
+	Metric             string
+	SubjectPrefix      string
+	NotifyThresholds   []int
+	Schedule           []PollRule
+	MinInterval        time.Duration
 
 	ErrorBackoffInitial time.Duration
 	ErrorBackoffMax     time.Duration
@@ -44,6 +49,8 @@ type AheadProduct struct {
 
 // Evaluation is the result of applying a Policy to a Dashboard.
 type Evaluation struct {
+	Mode         string
+	WatchProduct string
 	Target       string
 	Remaining    int
 	AtTarget     bool
@@ -53,7 +60,9 @@ type Evaluation struct {
 	Warnings     []string
 }
 
-// Evaluate computes the remaining metric ahead of the target product.
+// Evaluate computes the remaining metric ahead of the target product. In
+// ordered_list mode this sums every product ahead of the target; in
+// predecessor mode it tracks only the configured/immediate predecessor.
 func Evaluate(dash *Dashboard, p Policy) (Evaluation, error) {
 	if dash == nil {
 		return Evaluation{}, fmt.Errorf("evaluate: dashboard is nil")
@@ -61,6 +70,10 @@ func Evaluate(dash *Dashboard, p Policy) (Evaluation, error) {
 	metric, err := normalizeMetric(p.Metric)
 	if err != nil {
 		return Evaluation{}, err
+	}
+	mode := config.NormalizeCCBMode(p.Mode)
+	if mode != config.CCBModeOrderedList && mode != config.CCBModePredecessor {
+		return Evaluation{}, fmt.Errorf("evaluate: unknown mode %q", p.Mode)
 	}
 	targetKey := config.NormalizeProduct(p.TargetProduct)
 	if targetKey == "" {
@@ -95,6 +108,30 @@ func Evaluate(dash *Dashboard, p Policy) (Evaluation, error) {
 		return Evaluation{}, fmt.Errorf("evaluate: target product %q is not in ordered products", p.TargetProduct)
 	}
 
+	watchIndex := -1
+	if mode == config.CCBModePredecessor {
+		if strings.TrimSpace(p.PredecessorProduct) != "" {
+			predKey := config.NormalizeProduct(p.PredecessorProduct)
+			for i, op := range ordered {
+				if op.key == predKey {
+					watchIndex = i
+					break
+				}
+			}
+			if watchIndex < 0 {
+				return Evaluation{}, fmt.Errorf("evaluate: predecessor product %q is not in ordered products", p.PredecessorProduct)
+			}
+			if watchIndex >= targetIndex {
+				return Evaluation{}, fmt.Errorf("evaluate: predecessor product %q must appear before target product %q", p.PredecessorProduct, p.TargetProduct)
+			}
+		} else {
+			if targetIndex == 0 {
+				return Evaluation{}, fmt.Errorf("evaluate: predecessor mode requires a product ahead of target %q", p.TargetProduct)
+			}
+			watchIndex = targetIndex - 1
+		}
+	}
+
 	aliasMap := make(map[string]string, len(p.ProductAliases))
 	for raw, canonical := range p.ProductAliases {
 		rk := config.NormalizeProduct(raw)
@@ -113,9 +150,13 @@ func Evaluate(dash *Dashboard, p Policy) (Evaluation, error) {
 	}
 
 	ev := Evaluation{
+		Mode:     mode,
 		Target:   targetDisplay,
 		Products: make([]ProductStats, 0, len(ordered)),
 		Warnings: append([]string(nil), dash.Warnings...),
+	}
+	if watchIndex >= 0 {
+		ev.WatchProduct = ordered[watchIndex].display
 	}
 
 	var hashBuf strings.Builder
@@ -136,13 +177,23 @@ func Evaluate(dash *Dashboard, p Policy) (Evaluation, error) {
 			if err != nil {
 				return Evaluation{}, err
 			}
-			ev.Remaining += mv
-			ev.Ahead = append(ev.Ahead, AheadProduct{
-				Name:        op.display,
-				Submitted:   stats.Submitted,
-				MetricValue: mv,
-				Distance:    targetIndex - idx,
-			})
+			if mode == config.CCBModeOrderedList {
+				ev.Remaining += mv
+				ev.Ahead = append(ev.Ahead, AheadProduct{
+					Name:        op.display,
+					Submitted:   stats.Submitted,
+					MetricValue: mv,
+					Distance:    targetIndex - idx,
+				})
+			} else if idx == watchIndex {
+				ev.Remaining = mv
+				ev.Ahead = append(ev.Ahead, AheadProduct{
+					Name:        op.display,
+					Submitted:   stats.Submitted,
+					MetricValue: mv,
+					Distance:    targetIndex - idx,
+				})
+			}
 		}
 	}
 	ev.AtTarget = ev.Remaining == 0
