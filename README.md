@@ -115,10 +115,18 @@ go run ./cmd/uat-dashboard -config config.yaml
 - The dashboard includes an inline filter panel in the header for **Developer,
   Delivery Team, Status, Issue Type, Priority, Business Feature, Request
   Category, Product** and free-text search: choose any combination to filter
-  all tables, manager breakdowns and summary card counts live. Dimensions that
-  are unset on every issue (for example Product when no Product field is
-  configured) are omitted. The report remains self-contained with no external
-  assets.
+  all tables, manager breakdowns and summary card counts live. It shows live
+  selected/total counts per filter group, a result count, per-group Select all
+  / Clear all, and a Reset filters button. Dimensions that are unset on every
+  issue (for example Product when no Product field is configured) are omitted.
+  The report remains self-contained with no external assets.
+- Every report section (All Scoped Issues, Manager Breakdown, risk tables,
+  InfoSec, UAT Sign-Off, Fetch Failed) is collapsible, with section count
+  badges in the headers and **Expand all sections / Collapse all sections**
+  controls.
+- Manager Breakdown includes a **Cases by Developer** table: per-team-member
+  counts by workflow status (New / not yet accepted, Accepted / not yet in
+  development, In Development, testing, UAT statuses, hold, closed, etc.).
 - Lookahead: tomorrow normally; when today is Friday, Saturday through Monday
   are included (Thursday naturally covers Friday). Configurable with
   `uat.weekend_lookahead`.

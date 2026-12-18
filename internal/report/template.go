@@ -49,10 +49,14 @@ header.page-header {
 h1 { margin: 0 0 8px; font-size: 24px; font-weight: 700; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); font-size: 13px; }
 .meta strong { color: var(--text); font-weight: 600; }
+.view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.view-controls button, .filter-search-row button { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+.view-controls button:hover, .filter-search-row button:hover, .filter-actions button:hover { background: #f2f4f7; }
 .filter-panel { margin-top: 14px; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; background: #fbfcfd; }
 .filter-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .filter-search-row label { font-weight: 600; color: var(--text); }
 .filter-search-row input { border: 1px solid var(--border); border-radius: 4px; padding: 5px 8px; min-width: 260px; font-size: 13px; }
+.filter-result { color: var(--muted); font-size: 12px; }
 .filter-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 14px; margin-top: 10px; }
 .filter-group { border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; background: var(--card); }
 .filter-group summary { cursor: pointer; font-weight: 600; color: var(--text); }
@@ -109,17 +113,48 @@ tr[hidden] { display: none !important; }
 .card.signoff .count, .card.signoff .label { color: var(--green); }
 .card.failed { border-top-color: var(--red); background: var(--red-bg); }
 .card.failed .count, .card.failed .label { color: var(--red); }
-section.report-section {
+details.report-section {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 18px 20px 20px;
+  padding: 16px 20px 18px;
   margin-bottom: 16px;
 }
-section.report-section h2 { margin: 0 0 4px; font-size: 18px; }
+details.report-section > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+details.report-section > summary::-webkit-details-marker { display: none; }
+details.report-section > summary::after {
+  content: "▸";
+  color: var(--muted);
+  font-size: 14px;
+  transition: transform 0.15s ease;
+  flex: 0 0 auto;
+}
+details.report-section[open] > summary::after { transform: rotate(90deg); }
+.section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.section-title { font-size: 18px; font-weight: 700; }
+.section-count {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--slate-bg);
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.section-body { margin-top: 10px; }
 .section-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .breakdown-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-.breakdown-grid h3 { margin: 0 0 4px; font-size: 15px; }
+.breakdown-grid h3, .developer-breakdown h3 { margin: 0 0 4px; font-size: 15px; }
+.developer-breakdown { margin-top: 18px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
@@ -153,11 +188,13 @@ a:hover { text-decoration: underline; }
 footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: center; }
 @media print {
   body { background: #fff; padding: 0; font-size: 11px; }
-  .filter-panel { display: none; }
+  .filter-panel, .view-controls { display: none; }
   .print-only { display: inline; }
   main { max-width: none; }
-  header.page-header, section.report-section, .card { border-color: #999; break-inside: avoid; }
-  section.report-section { break-inside: auto; }
+  header.page-header, details.report-section, .card { border-color: #999; break-inside: avoid; }
+  details.report-section { break-inside: auto; }
+  details.report-section > summary::after { display: none; }
+  details.report-section > .section-body { display: block !important; }
   tr { break-inside: avoid; }
   .table-wrap { overflow: visible; }
   a { color: #000; }
@@ -167,6 +204,9 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
 <body>
 <main>
 {{$filters := filterGroups .}}
+{{$statusCols := statusColumns .}}
+{{$devCounts := developerCounts .}}
+{{$hasContent := or $filters .AllIssues .UATMiss .DueToday .UATWindow .FutureUAT .NoUATDate .InfoSec .UATSignOff .FetchFailed}}
 <header class="page-header">
   <h1>{{.Title}}</h1>
   <div class="meta">
@@ -181,12 +221,14 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     <div class="filter-search-row">
       <label for="filter-search">Search</label>
       <input type="search" id="filter-search" placeholder="Key, summary, developer, team, status...">
+      <span class="filter-result" id="filter-result-count" aria-live="polite"></span>
+      <button type="button" id="filter-reset">Reset filters</button>
     </div>
     <div class="filter-groups">
       {{range $filters}}
       {{$group := .}}
       <details class="filter-group" data-filter-group="{{.Key}}"{{if eq .Key "assignee"}} open{{end}}>
-        <summary>{{.Label}} <span class="filter-group-name">({{len .Options}})</span></summary>
+        <summary>{{.Label}} <span class="filter-group-name" data-filter-status="{{.Key}}">All ({{len .Options}})</span></summary>
         <div class="filter-options">
           {{range .Options}}
           <label class="filter-option"><input type="checkbox" class="filter-checkbox" data-filter="{{$group.Key}}" value="{{.Value}}" checked> <span>{{.Label}}</span> <span class="filter-count">({{.Count}})</span></label>
@@ -209,6 +251,12 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     </ul>
   </div>
   {{end}}
+  {{if $hasContent}}
+  <div class="view-controls" id="view-controls" hidden>
+    <button type="button" id="sections-expand-all">Expand all sections</button>
+    <button type="button" id="sections-collapse-all">Collapse all sections</button>
+  </div>
+  {{end}}
 </header>
 
 <div class="cards" aria-label="Summary counts">
@@ -224,10 +272,11 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   <div class="card failed"><div class="label">Fetch Failed</div><div class="count" data-count-section="fetch-failed">{{.Counts.FetchFailed}}</div></div>
 </div>
 
-{{if or .StatusCounts .TeamCounts}}
-<section class="report-section" id="breakdowns">
-  <h2>Manager Breakdown</h2>
-  <p class="section-note">All scoped issues grouped by workflow status and delivery team. Counts follow the active filters.</p>
+{{if or .StatusCounts .TeamCounts $devCounts}}
+<details class="report-section" id="breakdowns" open>
+  <summary><span class="section-heading"><span class="section-title">Manager Breakdown</span><span class="section-count">{{len .StatusCounts}} statuses · {{len .TeamCounts}} teams · {{len $devCounts}} developers</span></span></summary>
+  <div class="section-body">
+  <p class="section-note">All scoped issues grouped by workflow status, delivery team and developer. Counts follow the active filters.</p>
   <div class="breakdown-grid">
     {{if .StatusCounts}}
     <div>
@@ -267,72 +316,140 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
     </div>
     {{end}}
   </div>
-</section>
+  {{if and $devCounts $statusCols}}
+  <div class="developer-breakdown">
+    <h3>Cases by Developer</h3>
+    <p class="section-note">Per team member issue counts by workflow status, including New (not yet accepted), Accepted (not yet in development), In Development, testing, UAT, hold and closed cases.</p>
+    <div class="table-wrap">
+    <table class="summary-table">
+      <thead><tr><th scope="col">Developer</th><th scope="col">Total</th>{{range $statusCols}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+      <tbody>
+        {{range $devCounts}}
+        {{$dev := .}}
+        <tr>
+          <td>{{.Label}}</td>
+          <td data-dev-total="{{.Value}}">{{.Total}}</td>
+          {{range $statusCols}}<td data-dev-count="{{$dev.Value}}" data-dev-status="{{.}}">{{index $dev.Counts .}}</td>{{end}}
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {{end}}
+  </div>
+</details>
 {{end}}
 
-<section class="report-section" id="all-issues">
-  <h2>All Scoped Issues</h2>
+<details class="report-section" id="all-issues" open>
+  <summary><span class="section-heading"><span class="section-title">All Scoped Issues</span><span class="section-count" data-count-section="all-issues">{{.Counts.Total}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">Complete manager view: every scoped issue across statuses, teams, UAT dates and workflows.</p>
   {{template "allIssuesTable" .AllIssues}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="uat-miss">
-  <h2>UAT Miss</h2>
+<details class="report-section" id="uat-miss" open>
+  <summary><span class="section-heading"><span class="section-title">UAT Miss</span><span class="section-count" data-count-section="uat-miss">{{.Counts.UATMiss}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">Effective UAT date already passed while In Development. In Development issues checked: {{.Counts.InDevelopment}}.</p>
   {{template "issueTable" .UATMiss}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="due-today">
-  <h2>Going to be UAT miss — Due Today</h2>
+<details class="report-section" id="due-today" open>
+  <summary><span class="section-heading"><span class="section-title">Going to be UAT miss — Due Today</span><span class="section-count" data-count-section="due-today">{{.Counts.DueToday}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">Effective UAT date is today while the issue is still In Development.</p>
   {{template "issueTable" .DueToday}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="uat-window">
-  <h2>Going to be UAT miss — UAT Window (tomorrow / weekend + Monday)</h2>
+<details class="report-section" id="uat-window" open>
+  <summary><span class="section-heading"><span class="section-title">Going to be UAT miss — UAT Window (tomorrow / weekend + Monday)</span><span class="section-count" data-count-section="uat-window">{{.Counts.UATWindow}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">Effective UAT date falls inside the lookahead window: {{.WindowLabel}}.</p>
   {{template "issueTable" .UATWindow}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="future-uat">
-  <h2>Future UAT (In Development)</h2>
+<details class="report-section" id="future-uat" open>
+  <summary><span class="section-heading"><span class="section-title">Future UAT (In Development)</span><span class="section-count" data-count-section="future-uat">{{.Counts.FutureUAT}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">In Development issues whose effective UAT date is beyond the lookahead window.</p>
   {{template "issueTable" .FutureUAT}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="no-uat-date">
-  <h2>No UAT Date (In Development)</h2>
+<details class="report-section" id="no-uat-date" open>
+  <summary><span class="section-heading"><span class="section-title">No UAT Date (In Development)</span><span class="section-count" data-count-section="no-uat-date">{{.Counts.NoUATDate}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">In Development issues with no valid planned or amended UAT date.</p>
   {{template "issueTable" .NoUATDate}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="infosec">
-  <h2>InfoSec — Sign-off Required</h2>
+<details class="report-section" id="infosec" open>
+  <summary><span class="section-heading"><span class="section-title">InfoSec — Sign-off Required</span><span class="section-count" data-count-section="infosec">{{.Counts.InfoSec}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">All InfoSec issues enriched with developer, delivery team, UAT dates, InfoSec status and sign-off date.</p>
   {{template "boardTable" .InfoSec}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="uat-sign-off">
-  <h2>UAT Sign-Off</h2>
+<details class="report-section" id="uat-sign-off" open>
+  <summary><span class="section-heading"><span class="section-title">UAT Sign-Off</span><span class="section-count" data-count-section="uat-sign-off">{{.Counts.UATSignOff}}</span></span></summary>
+  <div class="section-body">
   <p class="section-note">All UAT Sign-Off issues enriched with developer, delivery team, UAT dates, InfoSec status and sign-off date.</p>
   {{template "boardTable" .UATSignOff}}
-</section>
+  </div>
+</details>
 
-<section class="report-section" id="fetch-failed">
-  <h2>Fetch Failed</h2>
+<details class="report-section" id="fetch-failed" open>
+  <summary><span class="section-heading"><span class="section-title">Fetch Failed</span><span class="section-count" data-count-section="fetch-failed">{{.Counts.FetchFailed}}</span></span></summary>
+  <div class="section-body">
   {{if .FetchFailed}}
   <p class="section-note">Per-issue details could not be fetched or parsed for these issues.</p>
   {{else}}
   <p class="section-note">Per-issue details were fetched and parsed for all tracked issues.</p>
   {{end}}
   {{template "failureTable" (failureData $.BaseURL .FetchFailed)}}
-</section>
+  </div>
+</details>
 
 <footer>{{.Title}} — generated automatically from Jira board data.</footer>
 </main>
-{{if $filters}}
+{{if $hasContent}}
 <script>
 (function () {
+  var sections = Array.prototype.slice.call(document.querySelectorAll('details.report-section'));
+  var viewControls = document.getElementById('view-controls');
+  if (viewControls && sections.length) {
+    viewControls.hidden = false;
+    var expandAll = document.getElementById('sections-expand-all');
+    var collapseAll = document.getElementById('sections-collapse-all');
+    if (expandAll) {
+      expandAll.addEventListener('click', function () {
+        sections.forEach(function (section) { section.open = true; });
+      });
+    }
+    if (collapseAll) {
+      collapseAll.addEventListener('click', function () {
+        sections.forEach(function (section) { section.open = false; });
+      });
+    }
+    var printState = null;
+    window.addEventListener('beforeprint', function () {
+      printState = sections.map(function (section) { return section.open; });
+      sections.forEach(function (section) { section.open = true; });
+    });
+    window.addEventListener('afterprint', function () {
+      if (!printState) return;
+      sections.forEach(function (section, idx) { section.open = printState[idx]; });
+      printState = null;
+    });
+  }
+
   var panel = document.getElementById('report-filters');
   if (!panel) return;
   var checkboxes = Array.prototype.slice.call(document.querySelectorAll('.filter-checkbox'));
@@ -342,6 +459,8 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   var allRows = Array.prototype.slice.call(document.querySelectorAll('#all-issues tbody tr[data-assignee]'));
   var search = document.getElementById('filter-search');
   var printSummary = document.getElementById('filter-print-summary');
+  var resultCount = document.getElementById('filter-result-count');
+  var resetButton = document.getElementById('filter-reset');
   var keys = ['assignee', 'team', 'status', 'type', 'priority', 'feature', 'category', 'product'];
   var groupLabels = {
     assignee: 'Developer',
@@ -377,6 +496,12 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
         }
       });
       active[key] = selected;
+      var groupStatus = selectedCount === boxes.length
+        ? 'All (' + boxes.length + ')'
+        : selectedCount + '/' + boxes.length;
+      document.querySelectorAll('[data-filter-status="' + key + '"]').forEach(function (el) {
+        el.textContent = groupStatus;
+      });
       if (selectedCount !== boxes.length) {
         filtered = true;
         var text = selectedCount === 0 ? 'None' : selectedCount + '/' + boxes.length;
@@ -414,6 +539,11 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       }
       printSummary.textContent = summary;
     }
+    if (resultCount) {
+      var visibleScopeRows = 0;
+      allRows.forEach(function (row) { if (!row.hidden) visibleScopeRows++; });
+      resultCount.textContent = 'Showing ' + visibleScopeRows + ' of ' + allRows.length + ' issues';
+    }
 
     document.querySelectorAll('[data-count-section]').forEach(function (el) {
       var section = document.getElementById(el.getAttribute('data-count-section'));
@@ -443,6 +573,23 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
       allRows.forEach(function (row) {
         if (row.hidden || row.getAttribute('data-team') !== team) return;
         if (stage === 'total' || row.getAttribute('data-stage') === stage) count++;
+      });
+      el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-dev-count]').forEach(function (el) {
+      var dev = el.getAttribute('data-dev-count');
+      var status = el.getAttribute('data-dev-status');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (!row.hidden && row.getAttribute('data-assignee') === dev && row.getAttribute('data-status') === status) count++;
+      });
+      el.textContent = String(count);
+    });
+    document.querySelectorAll('[data-dev-total]').forEach(function (el) {
+      var dev = el.getAttribute('data-dev-total');
+      var count = 0;
+      allRows.forEach(function (row) {
+        if (!row.hidden && row.getAttribute('data-assignee') === dev) count++;
       });
       el.textContent = String(count);
     });
@@ -482,6 +629,13 @@ footer { margin-top: 24px; color: var(--muted); font-size: 12px; text-align: cen
   if (search) {
     search.addEventListener('input', applyFilters);
     search.addEventListener('change', applyFilters);
+  }
+  if (resetButton) {
+    resetButton.addEventListener('click', function () {
+      checkboxes.forEach(function (box) { box.checked = true; });
+      if (search) search.value = '';
+      applyFilters();
+    });
   }
   applyFilters();
 })();

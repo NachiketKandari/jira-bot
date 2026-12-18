@@ -37,6 +37,8 @@ var pageTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
 	"dimensionValue":    dimensionValue,
 	"assigneeOptions":   assigneeOptions,
 	"filterGroups":      filterGroups,
+	"statusColumns":     statusColumns,
+	"developerCounts":   developerCounts,
 	"searchText":        searchText,
 	"failureSearchText": failureSearchText,
 	"jiraLink":          jiraLink,
@@ -124,6 +126,96 @@ type filterGroup struct {
 	Key     string
 	Label   string
 	Options []assigneeOption
+}
+
+type developerCount struct {
+	Value  string
+	Label  string
+	Total  int
+	Counts map[string]int
+}
+
+// statusColumns returns the ordered workflow status columns for the developer
+// case breakdown, matching the status breakdown table.
+func statusColumns(r *uat.Report) []string {
+	if r == nil {
+		return nil
+	}
+	if len(r.StatusCounts) > 0 {
+		out := make([]string, 0, len(r.StatusCounts))
+		for _, sc := range r.StatusCounts {
+			out = append(out, sc.Status)
+		}
+		return out
+	}
+	counts := map[string]int{}
+	for _, issue := range universe(r) {
+		counts[dimensionValue(issue.Status)]++
+	}
+	type pair struct {
+		status string
+		count  int
+	}
+	pairs := make([]pair, 0, len(counts))
+	for status, count := range counts {
+		pairs = append(pairs, pair{status: status, count: count})
+	}
+	sort.SliceStable(pairs, func(i, j int) bool {
+		if pairs[i].count != pairs[j].count {
+			return pairs[i].count > pairs[j].count
+		}
+		return strings.ToLower(pairs[i].status) < strings.ToLower(pairs[j].status)
+	})
+	out := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		out = append(out, p.status)
+	}
+	return out
+}
+
+// developerCounts builds per-team-member workflow case counts from the scoped
+// issue universe for the "Cases by Developer" breakdown.
+func developerCounts(r *uat.Report) []developerCount {
+	if r == nil {
+		return nil
+	}
+	issues := universe(r)
+	if len(issues) == 0 {
+		return nil
+	}
+	index := map[string]int{}
+	var out []developerCount
+	for _, issue := range issues {
+		value := developerName(issue.AssigneeName, issue.Assignee)
+		idx, ok := index[value]
+		if !ok {
+			label := value
+			if label == "—" {
+				label = "Unassigned"
+			}
+			index[value] = len(out)
+			out = append(out, developerCount{
+				Value:  value,
+				Label:  label,
+				Counts: map[string]int{},
+			})
+			idx = index[value]
+		}
+		out[idx].Total++
+		out[idx].Counts[dimensionValue(issue.Status)]++
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Total != out[j].Total {
+			return out[i].Total > out[j].Total
+		}
+		li := strings.ToLower(out[i].Label)
+		lj := strings.ToLower(out[j].Label)
+		if li != lj {
+			return li < lj
+		}
+		return out[i].Value < out[j].Value
+	})
+	return out
 }
 
 func dimensionValue(s string) string {

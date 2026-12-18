@@ -234,6 +234,20 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		"Manager Breakdown",
 		"Status Breakdown",
 		"Delivery Team Breakdown",
+		"Cases by Developer",
+		"Per team member issue counts by workflow status",
+		`<details class="report-section" id="all-issues" open>`,
+		`<details class="report-section" id="breakdowns" open>`,
+		`<details class="report-section" id="uat-miss" open>`,
+		`id="sections-expand-all"`,
+		`id="sections-collapse-all"`,
+		`id="filter-reset"`,
+		`id="filter-result-count"`,
+		`data-filter-status="assignee"`,
+		`data-dev-total="Alice &lt;dev&gt;"`,
+		`data-dev-count="Alice &lt;dev&gt;"`,
+		`data-dev-status="In Development"`,
+		"beforeprint",
 		"InfoSec Status",
 		`<th scope="col">Key</th>`,
 		`<th scope="col">Summary</th>`,
@@ -407,6 +421,56 @@ func TestFilterGroupsFromAllIssues(t *testing.T) {
 	}
 }
 
+func TestDeveloperCountsAndStatusColumns(t *testing.T) {
+	r := &uat.Report{
+		StatusCounts: []uat.StatusCount{
+			{Status: "In Development", Count: 2},
+			{Status: "Accepted", Count: 1},
+			{Status: "New", Count: 1},
+		},
+		AllIssues: []uat.ReportIssue{
+			{AssigneeName: "Bob", Status: "In Development"},
+			{AssigneeName: "Bob", Status: "New"},
+			{AssigneeName: "Alice", Status: "In Development"},
+			{Status: "Accepted"},
+		},
+	}
+	cols := statusColumns(r)
+	if len(cols) != 3 || cols[0] != "In Development" || cols[1] != "Accepted" || cols[2] != "New" {
+		t.Fatalf("statusColumns = %v", cols)
+	}
+	devs := developerCounts(r)
+	if len(devs) != 3 {
+		t.Fatalf("developerCounts = %+v, want 3 developers", devs)
+	}
+	if devs[0].Value != "Bob" || devs[0].Label != "Bob" || devs[0].Total != 2 ||
+		devs[0].Counts["In Development"] != 1 || devs[0].Counts["New"] != 1 {
+		t.Errorf("first developer count = %+v", devs[0])
+	}
+	if devs[1].Value != "Alice" || devs[1].Total != 1 || devs[1].Counts["In Development"] != 1 {
+		t.Errorf("second developer count = %+v", devs[1])
+	}
+	if devs[2].Value != "—" || devs[2].Label != "Unassigned" || devs[2].Counts["Accepted"] != 1 {
+		t.Errorf("unassigned developer count = %+v", devs[2])
+	}
+
+	// Fallback status columns when StatusCounts is absent.
+	fallback := &uat.Report{AllIssues: []uat.ReportIssue{
+		{AssigneeName: "Alice", Status: "New"},
+		{AssigneeName: "Alice", Status: "Accepted"},
+	}}
+	fcols := statusColumns(fallback)
+	if len(fcols) != 2 || fcols[0] != "Accepted" || fcols[1] != "New" {
+		t.Errorf("fallback statusColumns = %v, want sorted [Accepted New]", fcols)
+	}
+	if got := statusColumns(nil); got != nil {
+		t.Errorf("nil statusColumns = %v", got)
+	}
+	if got := developerCounts(nil); got != nil {
+		t.Errorf("nil developerCounts = %v", got)
+	}
+}
+
 func TestFilterGroupsOmitUnsetDimensions(t *testing.T) {
 	r := &uat.Report{AllIssues: []uat.ReportIssue{{Status: "In Development"}}}
 	groups := filterGroups(r)
@@ -441,10 +505,10 @@ func TestRenderEmptyStates(t *testing.T) {
 			t.Errorf("empty report missing %s", colspan)
 		}
 	}
-	if strings.Contains(html, `id="report-filters"`) || strings.Contains(html, "<script>") {
-		t.Error("empty report should not render filters or inline script")
+	if strings.Contains(html, `id="report-filters"`) || strings.Contains(html, `id="view-controls"`) || strings.Contains(html, "<script>") {
+		t.Error("empty report should not render filters, controls or inline script")
 	}
-	if strings.Contains(html, "Manager Breakdown") {
+	if strings.Contains(html, "Manager Breakdown") || strings.Contains(html, "Cases by Developer") {
 		t.Error("empty report should not render manager breakdown")
 	}
 }
