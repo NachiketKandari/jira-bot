@@ -121,9 +121,11 @@ go run ./cmd/uat-dashboard -config config.yaml
   issue (for example Product when no Product field is configured) are omitted.
   The report remains self-contained with no external assets.
 - Every report section (All Scoped Issues, Manager Breakdown, risk tables,
-  InfoSec, UAT Sign-Off, Fetch Failed) is collapsible, with section count
-  badges in the headers and **Expand all sections / Collapse all sections**
-  controls.
+  InfoSec, UAT Sign-Off, Fetch Failed) is collapsible and starts **collapsed**
+  for a compact overview, with section count badges in the headers and
+  **Expand all sections / Collapse all sections** controls. The dashboard uses
+  a polished card/table layout with clear hierarchy, responsive breakpoints,
+  keyboard focus states, print styling, and orange overdone-effort callouts.
 - Every issue card has a **localized card filter**: choose Overall or a
   dimension (Developer, Delivery Team, Status, Issue Type, Priority) and a
   value to filter only that card; its header badge and empty state update

@@ -278,9 +278,10 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`data-card-reset="uat-miss"`,
 		"document.querySelectorAll('.card-filter-dimension')",
 		"data-global-show",
-		`<details class="report-section" id="all-issues" open>`,
-		`<details class="report-section" id="breakdowns" open>`,
-		`<details class="report-section" id="uat-miss" open>`,
+		`<details class="report-section" id="all-issues">`,
+		`<details class="report-section" id="breakdowns">`,
+		`<details class="report-section" id="uat-miss">`,
+		`Sections start collapsed for a compact overview.`,
 		`id="sections-expand-all"`,
 		`id="sections-collapse-all"`,
 		`id="filter-reset"`,
@@ -379,6 +380,22 @@ func TestRenderContainsSectionsAndEscapes(t *testing.T) {
 		`Broken <issue>`,
 		`boom & failed`,
 		`Hours Δ`,
+		`transition: all`,
+		`data-filter-group="assignee" open>`,
+	}
+	sectionIDs := []string{
+		"breakdowns", "all-issues", "uat-miss", "due-today", "uat-window",
+		"future-uat", "no-uat-date", "infosec", "uat-sign-off", "fetch-failed",
+	}
+	for _, id := range sectionIDs {
+		closed := `<details class="report-section" id="` + id + `">`
+		open := `<details class="report-section" id="` + id + `" open>`
+		if !strings.Contains(html, closed) {
+			t.Errorf("report section %q should start collapsed", id)
+		}
+		if strings.Contains(html, open) {
+			t.Errorf("report section %q should not start expanded", id)
+		}
 	}
 	for _, bad := range forbidden {
 		if strings.Contains(html, bad) {
