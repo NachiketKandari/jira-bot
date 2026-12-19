@@ -63,7 +63,7 @@ func (p *Provider) HasCredentials() bool {
 func NewToken(email, token string) (*TokenProvider, error) {
 	token = strings.TrimSpace(token)
 	if token == "" {
-		return nil, fmt.Errorf("%w: set jira.auth.token or jira.auth.cookie in config.yaml", ErrNotConfigured)
+		return nil, fmt.Errorf("%w: set jira.auth.cookie in config.yaml or run jiralog savetoken", ErrNotConfigured)
 	}
 	email = strings.TrimSpace(email)
 	value := "Bearer " + token
@@ -79,7 +79,7 @@ func (p *TokenProvider) Apply(req *http.Request) error {
 		return errors.New("auth: apply to nil request")
 	}
 	if p == nil || p.authorization == "" {
-		return fmt.Errorf("%w: set jira.auth.token or jira.auth.cookie in config.yaml", ErrNotConfigured)
+		return fmt.Errorf("%w: set jira.auth.cookie in config.yaml or run jiralog savetoken", ErrNotConfigured)
 	}
 	req.Header.Set("Authorization", p.authorization)
 	return nil
