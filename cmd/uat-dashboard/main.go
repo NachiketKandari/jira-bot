@@ -6,7 +6,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"net/http"
 	"os"
 	"time"
 
@@ -62,7 +61,6 @@ func run(cfgPath, outputOverride, nowFlag string) error {
 		MaxResponseBytes: cfg.Jira.MaxResponseBytes,
 		Headers:          cfg.Jira.Headers,
 		Auth:             provider,
-		HTTP:             http.DefaultClient,
 		Now:              time.Now,
 	})
 	scope, activeQuickFilters := resolveUATScope(cfg)

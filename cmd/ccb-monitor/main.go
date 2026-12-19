@@ -58,7 +58,6 @@ func run(ctx context.Context, cfgPath string, once bool, logger *slog.Logger) er
 		MaxResponseBytes: cfg.Jira.MaxResponseBytes,
 		Headers:          cfg.Jira.Headers,
 		Auth:             provider,
-		HTTP:             http.DefaultClient,
 		Now:              time.Now,
 	})
 	mailClient := mail.New(cfg.Mail, http.DefaultClient)

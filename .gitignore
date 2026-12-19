@@ -1,3 +1,5 @@
 state/
 out/
 .DS_Store
+jiralogger-go/
+jiralogger-go.zip

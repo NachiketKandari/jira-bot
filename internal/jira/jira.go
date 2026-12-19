@@ -1,7 +1,8 @@
-// Package jira builds and executes read-only Jira HTTP requests.
+// Package jira builds and executes authenticated Jira HTTP requests.
 package jira
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"jira-automation/internal/auth"
 )
@@ -24,8 +26,13 @@ const (
 	acceptAnything = "*/*"
 )
 
-// ErrUnauthorized indicates Jira rejected authentication (401/403).
-var ErrUnauthorized = errors.New("jira authentication failed")
+var (
+	// ErrUnauthorized indicates Jira rejected authentication (401/403).
+	ErrUnauthorized = errors.New("jira authentication failed")
+	// ErrLoginPage indicates a 2xx response was an HTML page (typically an
+	// expired session redirected to SSO) rather than API data.
+	ErrLoginPage = errors.New("jira returned an HTML login page instead of API data")
+)
 
 // Doer is the HTTP transport boundary; *http.Client satisfies it.
 type Doer interface {
@@ -40,7 +47,7 @@ type Options struct {
 	UserAgent        string
 	MaxResponseBytes int64
 	Headers          map[string]string
-	Auth             *auth.Provider
+	Auth             auth.Applier
 	HTTP             Doer
 	Now              func() time.Time
 }
@@ -54,7 +61,7 @@ type Client struct {
 	userAgent        string
 	maxResponseBytes int64
 	headers          map[string]string
-	auth             *auth.Provider
+	auth             auth.Applier
 	http             Doer
 	now              func() time.Time
 }
@@ -71,7 +78,14 @@ func New(opts Options) *Client {
 		now:              opts.Now,
 	}
 	if c.http == nil {
-		c.http = http.DefaultClient
+		// Do not follow redirects: a redirect usually means SSO and the
+		// Jira cookie must not be forwarded to another host.
+		c.http = &http.Client{
+			Timeout: opts.Timeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
 	if c.now == nil {
 		c.now = time.Now
@@ -95,6 +109,8 @@ func New(opts Options) *Client {
 			c.baseErr = fmt.Errorf("jira: base URL %q must be absolute http(s)", opts.BaseURL)
 		} else if u.Scheme != "http" && u.Scheme != "https" {
 			c.baseErr = fmt.Errorf("jira: unsupported base URL scheme %q", u.Scheme)
+		} else if u.User != nil {
+			c.baseErr = fmt.Errorf("jira: base URL %q must not include userinfo", opts.BaseURL)
 		} else {
 			c.baseURL = u
 		}
@@ -188,6 +204,28 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values, acc
 	if err != nil {
 		return nil, err
 	}
+	return c.do(ctx, http.MethodGet, target, query, nil, accept, extraHeaders)
+}
+
+// PostJSON sends body as application/json to endpoint and returns the bounded
+// response body. It applies the same cookie auth, headers, timeout and
+// response safety checks as GET requests. Extra headers override defaults.
+func (c *Client) PostJSON(ctx context.Context, endpoint string, body []byte, extraHeaders map[string]string) ([]byte, error) {
+	target, err := c.resolveURL(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	headers := map[string]string{
+		"Accept":       "application/json",
+		"Content-Type": "application/json",
+	}
+	for k, v := range extraHeaders {
+		headers[k] = v
+	}
+	return c.do(ctx, http.MethodPost, target, nil, body, "", headers)
+}
+
+func (c *Client) do(ctx context.Context, method string, target *url.URL, query url.Values, body []byte, accept string, extraHeaders map[string]string) ([]byte, error) {
 	q := target.Query()
 	for k, vals := range query {
 		if len(vals) > 0 {
@@ -202,7 +240,11 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values, acc
 		defer cancel()
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	var bodyReader io.Reader = http.NoBody
+	if body != nil {
+		bodyReader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target.String(), bodyReader)
 	if err != nil {
 		return nil, fmt.Errorf("jira: build request for %s: %w", target.Path, err)
 	}
@@ -223,7 +265,7 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values, acc
 	}
 	if c.auth != nil {
 		if err := c.auth.Apply(req); err != nil {
-			return nil, fmt.Errorf("jira: %s %s: %w", http.MethodGet, target.Path, err)
+			return nil, fmt.Errorf("jira: %s %s: %w", method, target.Path, err)
 		}
 	}
 
@@ -232,32 +274,53 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values, acc
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		return nil, fmt.Errorf("jira: %s %s: %w", http.MethodGet, target.Path, err)
+		return nil, fmt.Errorf("jira: %s %s: %w", method, target.Path, err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("jira: %s %s: empty response", http.MethodGet, target.Path)
+		return nil, fmt.Errorf("jira: %s %s: empty response", method, target.Path)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 			return nil, fmt.Errorf("%w: Jira returned HTTP %d for %s %s; credentials may have expired, update jira.auth.cookie in config.yaml",
-				ErrUnauthorized, resp.StatusCode, http.MethodGet, target.Path)
+				ErrUnauthorized, resp.StatusCode, method, target.Path)
+		}
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			return nil, fmt.Errorf("jira: %s %s: refusing redirect (HTTP %d); session may have expired",
+				method, target.Path, resp.StatusCode)
 		}
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, errorSnippetBytes))
 		return nil, fmt.Errorf("jira: %s %s: unexpected status %d: %s",
-			http.MethodGet, target.Path, resp.StatusCode, summarize(snippet))
+			method, target.Path, resp.StatusCode, summarize(snippet))
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, c.maxResponseBytes+1))
+	bodyOut, err := io.ReadAll(io.LimitReader(resp.Body, c.maxResponseBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("jira: read response from %s %s: %w", http.MethodGet, target.Path, err)
+		return nil, fmt.Errorf("jira: read response from %s %s: %w", method, target.Path, err)
 	}
-	if int64(len(body)) > c.maxResponseBytes {
+	if int64(len(bodyOut)) > c.maxResponseBytes {
 		return nil, fmt.Errorf("jira: response from %s %s exceeds limit of %d bytes",
-			http.MethodGet, target.Path, c.maxResponseBytes)
+			method, target.Path, c.maxResponseBytes)
 	}
-	return body, nil
+	if isLoginPage(resp.Header.Get("Content-Type"), bodyOut) {
+		return nil, fmt.Errorf("%w: Jira returned HTML for %s %s; session may have expired, update jira.auth.cookie in config.yaml",
+			ErrLoginPage, method, target.Path)
+	}
+	return bodyOut, nil
+}
+
+func isLoginPage(contentType string, body []byte) bool {
+	ct := strings.ToLower(contentType)
+	if strings.Contains(ct, "text/html") || strings.Contains(ct, "application/xhtml") {
+		return true
+	}
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(body, []byte{0xef, 0xbb, 0xbf}))
+	if len(trimmed) > 512 {
+		trimmed = trimmed[:512]
+	}
+	lower := bytes.ToLower(trimmed)
+	return bytes.HasPrefix(lower, []byte("<!doctype html")) || bytes.HasPrefix(lower, []byte("<html"))
 }
 
 func (c *Client) resolveURL(endpoint string) (*url.URL, error) {
@@ -284,7 +347,17 @@ func (c *Client) resolveURL(endpoint string) (*url.URL, error) {
 }
 
 func summarize(b []byte) string {
-	s := strings.Join(strings.Fields(string(b)), " ")
+	s := strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t' || r == '\n' || r == '\r':
+			return ' '
+		case unicode.IsControl(r):
+			return ' '
+		default:
+			return r
+		}
+	}, string(b))
+	s = strings.Join(strings.Fields(s), " ")
 	if s == "" {
 		return "(empty body)"
 	}

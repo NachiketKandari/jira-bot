@@ -1,9 +1,10 @@
 # Jira Automation — Architecture & Design
 
-**Scope:** Go application with two CLI entrypoints:
+**Scope:** Go application with three CLI entrypoints:
 
 1. `ccb-monitor` — polls the CCB approval dashboard and sends deduplicated mail notifications.
 2. `uat-dashboard` — generates the daily MRW UAT HTML dashboard.
+3. `jiralog` — logs one pasted worklog item to Jira Timetracker (extracted from `jiralogger-go`).
 
 **Source material:** sanitized capture of Jira/gateway traffic. No live Jira or mail requests are made during development or tests.
 
@@ -13,8 +14,8 @@
 
 - Go standard library plus `gopkg.in/yaml.v3`; no web framework, Jira SDK or HTML parser dependency.
 - All environment-specific settings live in `config.yaml`. The tracked file ships with safe empty placeholders for credentials, personal identifiers and mail payload values; real secrets must stay out of commits.
-- All Jira requests are HTTP `GET`. The only `POST` is the configured mail-gateway notification.
-- Jira authentication is cookie-only (`jira.auth.cookie`). There is no bearer token, refresh flow or token store.
+- The CCB monitor and UAT dashboard call Jira with HTTP `GET`; the extracted Timetracker worklog package uses HTTP `POST` for `/rest/jttp-rest/latest/timetracker-resource/save`. Mail still uses the configured gateway `POST`.
+- Jira authentication is cookie-first (`jira.auth.cookie`). The existing CCB/UAT commands use cookie auth only. `jiralog` reuses cookie auth when configured and otherwise falls back to a saved token (`internal/tokenstore`: Windows DPAPI, 0600 file elsewhere) sent as an `Authorization` header via `internal/auth.TokenProvider` (Bearer, or Basic with `-email`). There is no refresh flow.
 - Tests are hermetic and offline: HTTP, clock and filesystem side effects use injected fakes and sanitized fixtures. No test makes a live network request.
 - UAT dashboard: one board GET, then per-issue `AjaxIssueAction` GETs for every scoped issue across all workflow statuses so the manager view has full developer, team, date, priority and InfoSec details.
 
@@ -32,16 +33,20 @@
   cmd/
     ccb-monitor/main.go
     uat-dashboard/main.go
+    jiralog/main.go          # paste one worklog item and log it
   internal/
     atomicfile/              # temp file + sync + rename writer
     auth/                    # Cookie header provider
     ccb/                     # dashboard parser, policy/evaluator, monitor state/loop
     clock/                   # clock and sleeper abstractions
     config/                  # strict YAML loading, defaults, normalization, validation
-    jira/                    # read-only Jira GET client and request builders
+    jira/                    # Jira HTTP client and request builders
     mail/                    # configured mail gateway POST client
     report/                  # self-contained HTML template and writer
+    timetracker/             # Timetracker payload/client and one-item orchestration
+    tokenstore/              # saved-token store (Windows DPAPI / 0600 file)
     uat/                     # board/issue parsing, scope/date/report model
+    worklog/                 # parser, scheduler, ledger
   internal/testdata/         # sanitized fixtures (no secrets)
   out/                       # runtime dashboard output (gitignored)
   state/                     # runtime CCB state (gitignored)
@@ -50,8 +55,11 @@
 | Package | Responsibility |
 |---|---|
 | `internal/config` | Strict YAML decode (`KnownFields`), defaults, whitespace normalization, validation, relative path resolution. |
-| `internal/auth` | `Provider.Apply(req)` sets `Cookie` from `jira.auth.cookie` verbatim; returns `ErrNotConfigured` when empty; never logs the value. |
-| `internal/jira` | Resolves base URL + endpoint, builds GET query strings/headers, applies cookie auth, caps response size, maps 401/403 to `ErrUnauthorized`. |
+| `internal/auth` | `Provider.Apply(req)` sets `Cookie` from `jira.auth.cookie` verbatim; `TokenProvider.Apply(req)` sets `Authorization` (Bearer or Basic) as the optional fallback; returns `ErrNotConfigured` when empty; never logs values. |
+| `internal/tokenstore` | Stores an optional token: Windows user-scoped DPAPI `token.dpapi` with legacy `token.txt` fallback and cleanup after save; 0600 file under user config directory elsewhere; bounded reads and atomic writes. |
+| `internal/jira` | Resolves base URL + endpoint, builds GET/POST requests, applies cookie auth, caps response size, refuses redirects by default, detects HTML login pages (`ErrLoginPage`), sanitizes error snippets, maps 401/403 to `ErrUnauthorized`. |
+| `internal/worklog` | Parses worklog lines/durations, validates dates/issues/types, schedules spans from 09:00 with a 13:30–14:30 lunch split (rejecting midnight overflow), and maintains the `logged.txt` ledger. |
+| `internal/timetracker` | Builds plugin-specific Timetracker save payloads (noon epoch millis, 12-hour times, duration `HH:MM`) and posts them through `jira.Client.PostJSON`; `PlanItem`/`LogItem` handle one pasted worklog item end to end. |
 | `internal/ccb` | Parses gadget JSON, evaluates ordered products/target/remaining metric, formats notification, persists per-threshold notification state, selects poll/backoff delays. |
 | `internal/uat` | Parses GreenHopper board JSON, resolves statuses/types/projects/extra fields, applies `uat.scope`, parses per-issue HTML fields/dates, computes report sections and lookahead windows. |
 | `internal/report` | Renders `uat.Report` via `html/template` (auto-escaping) and writes atomically. |
@@ -92,7 +100,7 @@
 | `jira.user_agent` | `automation/1.0` | User-Agent header. |
 | `jira.max_response_bytes` | `10485760` | Response body cap. |
 | `jira.headers` | `{X-Requested-With: XMLHttpRequest}` | Extra headers; do not put secrets here. |
-| `jira.auth.cookie` | `""` | Full browser Cookie header, sent verbatim. Only auth mechanism. |
+| `jira.auth.cookie` | `""` | Full browser Cookie header, sent verbatim. Primary auth mechanism; `jiralog` may fall back to a saved token in `internal/tokenstore` when empty. |
 
 #### CCB
 
@@ -181,15 +189,16 @@ See `config.yaml` for the complete, loadable example.
   - per-issue: `X-Atlassian-Token: no-check`, `X-Sitemesh-Off: true`;
 - `Cookie: <jira.auth.cookie>` verbatim via `auth.Provider`.
 
-No `Authorization` header, bearer token, refresh endpoint or token store exists. `jira.auth.cookie` is opaque; logs/errors never contain it.
+Cookie auth is the default and sends no `Authorization` header; `jiralog` uses `internal/auth.TokenProvider` (`Bearer`, or `Basic` with email) only when the cookie is empty and a token was saved with `jiralog savetoken`. There is no refresh endpoint. `jira.auth.cookie` and saved tokens are opaque; logs/errors never contain them. The default Jira HTTP client refuses redirects (so credentials are not forwarded to SSO), rejects base URLs with userinfo, and treats 2xx HTML responses as `jira.ErrLoginPage`; no-redirect hardening applies to both GET and `PostJSON`.
 
 ### 4.2 Endpoints
 
 - CCB dashboard: configured endpoint + `filterId`, `xstattype`, `ystattype`, `sortDirection`, `sortBy`, `numberToShow`, optional `_`.
 - Board: `/rest/greenhopper/1.0/xboard/plan/backlog/data.json` with `rapidViewId`, optional `activeQuickFilters`, `selectedProjectKey`, `issueLimit`, optional `_`.
 - Per-issue: `/secure/AjaxIssueAction!default.jspa` with `issueKey`, `decorator=none`, `prefetch=false`, `shouldUpdateCurrentProject=true`, `loadFields=false`, optional `_`.
+- Timetracker save (POST via `jira.Client.PostJSON`): `/rest/jttp-rest/latest/timetracker-resource/save` with `Accept: application/json`, `Content-Type: application/json`, `X-Atlassian-Token: no-check`, and one JSON `{date, worklogValues}` payload per scheduled span (`date` is noon of the entry day in the configured timezone as Unix millis).
 
-Response bodies are capped at `jira.max_response_bytes`. Non-2xx errors include method/path/status and a bounded response snippet (up to 512 bytes/200 runes); 401/403 return `jira.ErrUnauthorized` telling the operator to update `jira.auth.cookie`.
+Response bodies are capped at `jira.max_response_bytes`. Non-2xx errors include method/path/status and a sanitized bounded response snippet (up to 512 bytes/200 runes); redirect responses are reported as refused, HTML 2xx responses return `jira.ErrLoginPage`, and 401/403 return `jira.ErrUnauthorized` telling the operator to update `jira.auth.cookie`. Error snippets strip control characters and truncate on rune boundaries.
 
 ---
 

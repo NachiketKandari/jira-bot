@@ -8,7 +8,7 @@ Shared conventions:
 - Environment-specific values come from `config.yaml`; the tracked file ships safe empty placeholders for credentials, personal identifiers and mail payload values.
 - Jira HTML/JSON is untrusted input: values rendered in the dashboard are escaped by `html/template`.
 - Failures are surfaced in logs, state or the dashboard report; they never silently produce a misleading "no issues" result.
-- Jira requests are GET-only; the only POST is the configured mail gateway notification.
+- CCB and UAT Jira requests are GET-only; the extracted worklog logger posts to the Timetracker save endpoint, and the configured mail gateway notification is also POST.
 
 ---
 
@@ -222,3 +222,35 @@ Self-contained HTML file (inline CSS and inline JS, no external assets) written 
 8. Fetch Failed table (Key linked to Jira, Summary, Developer, Delivery Team, Status, Error).
 
 All Jira-derived strings are escaped via `html/template`. The CLI prints the output path and summary counts; exit code 0 on success (even with zero issues), 1 on config/fetch/parse/write error.
+
+---
+
+# C. Worklog logging (extracted from jiralogger-go)
+
+## C1. Input and validation
+
+`jiralog` accepts one pasted item as an argument or on stdin:
+
+```text
+DATE ISSUE TIME TYPE COMMENT
+2026-12-14 ABC-123 1h30m DEV Code review
+```
+
+- Dates must be real `YYYY-MM-DD` days; issue keys are canonicalized to upper case and matched against `ABC-123`; types are `DEV` (Development), `TEST` (Testing), `REL` (Release Management), `PS` (Production Support), `NPS` (Non-Production Support), case-insensitively.
+- Durations accept `3h`, `2.5h`, `45m`, `1h30m` (also `10.5h`); they must be positive and less than 24 hours, and `1h60m` is rejected. Parsing is overflow-safe.
+- Blank lines and `#` comments are ignored; malformed lines are reported with line numbers instead of being silently dropped.
+
+## C2. Scheduling and ledger
+
+- Working day: start 09:00, lunch 13:30–14:30, day end 24:00. Used minutes on the same date come from the ledger (invalid ledger durations ignored).
+- Work crossing lunch splits into two spans; work that would end past 24:00 returns an error instead of wrapping times modulo midnight.
+- Ledger lines are `DATE ISSUE TIME REST` where REST is `ABBR [comment]`. Matching compares date, issue (case-insensitive), duration in minutes (so `1h` == `60m`) and `REST`. `logged.txt` is appended with mode 0600 and synced.
+- A worklog is appended only after all spans succeed; partial lunch-split failures leave the ledger untouched and return recovery guidance.
+
+## C3. Timetracker payload and endpoint
+
+- Endpoint: `POST /rest/jttp-rest/latest/timetracker-resource/save`.
+- Headers: cookie auth via `jira.Client`, `Accept: application/json`, `Content-Type: application/json`, `X-Atlassian-Token: no-check`.
+- Payload: `{date, worklogValues:{category, comment, durationTime, endTime, isDuration, issueKey, onBehalfOfUser, period, remainingEstimateType, startTime}}`; `date` is noon of the entry date in the configured timezone as Unix milliseconds, `durationTime` is `HH:MM`, times are 12-hour strings, `category` is the work type full name, `remainingEstimateType` is `AUTO`, and JSON HTML escaping is disabled.
+- Cookie-based auth through `jira.Client` is preferred. When `jira.auth.cookie` is empty, `jiralog` falls back to a token saved by `jiralog savetoken` (Windows DPAPI or 0600 user-config file) sent as `Authorization: Bearer`, or `Basic email:token` with `-email`; `forget`/`check` manage the local token without network calls. The token is never printed, stored in config.yaml, or refreshed.
+- Safety: redirects are not followed, 2xx HTML login pages return `jira.ErrLoginPage`, and the response body is bounded.

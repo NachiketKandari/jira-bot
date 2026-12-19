@@ -12,22 +12,56 @@ cd jira-testing
 go test ./...
 go build -o /tmp/ccb-monitor ./cmd/ccb-monitor
 go build -o /tmp/uat-dashboard ./cmd/uat-dashboard
+go build -o /tmp/jiralog ./cmd/jiralog
 ```
+
+## Quick worklog logging (paste one item)
+
+`jiralog` logs a single pasted worklog line; no file setup is required:
+
+```bash
+echo "2026-12-14 MRW-123 1h30m DEV Code review" | go run ./cmd/jiralog
+# or as a quoted argument:
+go run ./cmd/jiralog "2026-12-14 MRW-123 1h30m DEV Code review"
+# preview without calling Jira:
+go run ./cmd/jiralog -dry-run "2026-12-14 MRW-123 1h30m DEV Code review"
+```
+
+It parses the line, checks the ledger (`state/worklog-logged.txt` by default),
+schedules it from 09:00 with a 13:30–14:30 lunch break, posts one Timetracker
+request per span using the cookie-authenticated Jira client, and records the
+entry in the ledger. `-ledger` overrides the ledger path. The ledger prevents
+the same date/issue/time/type/comment from being logged twice.
+
+Cookie auth (`jira.auth.cookie`) is always preferred. If the cookie is empty,
+`jiralog` falls back to a saved token used as an `Authorization` header:
+`echo "<token>" | go run ./cmd/jiralog savetoken` stores it (Windows DPAPI;
+0600 user-config file elsewhere), `-email` selects Basic `email:token`
+instead of Bearer, and `jiralog check` / `jiralog forget` inspect or remove it.
+The token is never printed. No token refresh flow exists.
 
 ## What is here
 
 - `API_CONTRACT.md` — endpoint paths, query params, response shapes and field
   extraction rules (sanitised placeholders).
-- `config.yaml` — the single configuration file for both commands; this is
+- `config.yaml` — the single configuration file for the commands; this is
   where all environment-specific values live.
 - `internal/config` — strict YAML loading, defaults, validation, relative-path
   resolution.
-- `internal/auth` — Jira session cookie config; sends the configured `Cookie`
-  header verbatim (the captured requests use cookie auth only).
-- `internal/jira` — read-only Jira HTTP client for the CCB dashboard, GreenHopper
-  board, and per-issue endpoints. Every Jira request is a GET; sends
-  `x-ausername` from `jira.user_id`. The only non-GET request in the whole app
-  is the configured mail gateway POST.
+- `internal/auth` — Jira session cookie provider (primary) plus optional
+  Authorization token provider (`Bearer`, or `Basic` with email) for fallback.
+- `internal/tokenstore` — saved-token store: user-scoped Windows DPAPI
+  (`token.dpapi`, legacy `token.txt` read/removed after migration) and a 0600
+  file under the user config directory on other systems.
+- `internal/jira` — Jira HTTP client for the CCB dashboard, GreenHopper board,
+  per-issue and Timetracker endpoints. The monitor/dashboard commands only issue
+  GETs; `PostJSON` is used by the worklog logger. It sends `x-ausername` from
+  `jira.user_id`, refuses redirects by default, detects HTML login pages on 2xx
+  responses, and sanitizes bounded error snippets.
+- `internal/worklog` — worklog line/duration parser, working-day scheduler with
+  lunch splitting and overflow rejection, and the local logged-entry ledger.
+- `internal/timetracker` — Timetracker save payload builder and client plus
+  single-item plan/log orchestration on top of `internal/jira` cookie auth.
 - `internal/ccb` — dashboard parser, product-order evaluation, threshold
   notification dedupe, dynamic polling schedule, backoff and state file.
 - `internal/mail` — configurable mail-gateway JSON sender (`x-api-key`,
@@ -161,6 +195,23 @@ go run ./cmd/uat-dashboard -config config.yaml
   Sign-off Required, UAT Sign-Off, Fetch Failed, plus status/team breakdown
   tables and summary cards.
 
+## 3. Worklog logging (extracted from jiralogger-go)
+
+- Input is one line: `DATE ISSUE TIME TYPE COMMENT`, for example
+  `2026-12-14 MRW-123 1h30m DEV Code review`. Durations accept `3h`, `2.5h`,
+  `45m`, `1h30m` (positive, less than 24 hours; `1h60m` is rejected). Types are
+  `DEV`, `TEST`, `REL`, `PS`, `NPS`.
+- Entries are scheduled from 09:00, skipping 13:30–14:30; work crossing lunch
+  splits into two requests. A schedule that would run past midnight is rejected
+  instead of wrapping times.
+- Each span is posted to `/rest/jttp-rest/latest/timetracker-resource/save` as
+  the Timetracker plugin JSON payload using the configured Jira cookie.
+- `logged.txt` lines (`DATE ISSUE TIME TYPE COMMENT`) dedupe retries; the file
+  is created with mode 0600 and synced on append.
+- Security hardening: the default Jira HTTP client does not follow redirects
+  and treats HTML login pages as `jira.ErrLoginPage`; base URLs with userinfo
+  are rejected; error snippets strip control characters.
+
 ## Configuration to fill
 
 `config.yaml` is tracked with safe empty placeholders for credentials,
@@ -172,7 +223,8 @@ requires `uat.scope.user.account_id`. Use `uat.scope.mode: manager | my_issues
 manager and MF modes.
 
 - `jira.base_url`, `jira.user_id`, and `jira.auth.cookie` (full browser
-  `Cookie` header; no bearer/refresh token is used).
+  `Cookie` header). `jiralog` additionally falls back to a token saved via
+  `jiralog savetoken` when the cookie is empty; there is no refresh flow.
 - `ccb.mode` (`ordered_list` or `predecessor`), `ccb.predecessor_product`,
   `ccb.filter_id`, `ccb.y_stat_type`, `ccb.ordered_products`,
   `ccb.target_product`, and `ccb.product_aliases`.

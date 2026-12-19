@@ -6,7 +6,7 @@ Source: `sanitized capture sample` (captured 2026-12-16). This document is deriv
 
 - **Base URL:** `https://tracker.example.test`
 - **Server type:** Jira Server/Data Center style (Seraph session auth, REST paths below, `/secure/...!default.jspa` endpoints).
-- **Observed authentication mechanism:** cookie/session based. No `Authorization` or bearer token header was present in any capture. Sensitive cookies/tokens are required for real calls; keep them in config/env, never in source.
+- **Observed authentication mechanism:** cookie/session based. No `Authorization` or bearer token header was present in any capture. Sensitive cookies/tokens are required for real calls; keep them in config/env, never in source. Cookie auth remains the default in code; `jiralog` can optionally fall back to a locally saved token sent as `Authorization` if the cookie is empty (`internal/tokenstore`).
 
 ### Headers observed in requests
 
@@ -446,16 +446,14 @@ Key points:
 
 ---
 
-## 7. Calendar / worklogs / timetracker endpoints (unrelated — ignore)
+## 7. Calendar / worklogs / timetracker endpoints
 
-These were captured from the same Jira session but are unrelated to the CCB dashboard, My Issues check, Team A check, or UAT/InfoSec fields:
+These were captured from the same Jira session. The save endpoint is now used by the extracted `internal/timetracker` package and `cmd/jiralog`; calendar/delete remain unused by the CCB/UAT commands:
 
-- `GET /rest/jttp-rest/latest/calendar/worklogs?date=<epochMillis>&currentView=week&_=<epochMillis>` — returns worklog JSON array for the calendar view (`date` here is the selected calendar date in epoch millis).
-- `DELETE /rest/jttp-rest/latest/timetracker-resource/delete/<worklogId>?type=AUTO` — deletes a worklog; payload `type=AUTO`; returns `{loggedDays, previousWorklogDateInEpochMillis}`.
-- `POST /rest/jttp-rest/latest/timetracker-resource/save` — adds worklog (JSON `{date, worklogValues:{startTime,endTime,durationTime,isDuration,comment,issueKey,category,remainingEstimateType,period,onBehalfOfUser}}`).
+- `GET /rest/jttp-rest/latest/calendar/worklogs?date=<epochMillis>&currentView=week&_=<epochMillis>` — returns worklog JSON array for the calendar view (`date` here is the selected calendar date in epoch millis). Not used.
+- `DELETE /rest/jttp-rest/latest/timetracker-resource/delete/<worklogId>?type=AUTO` — deletes a worklog; payload `type=AUTO`; returns `{loggedDays, previousWorklogDateInEpochMillis}`. Not used.
+- `POST /rest/jttp-rest/latest/timetracker-resource/save` — adds a worklog with JSON `{date, worklogValues:{category, comment, durationTime, endTime, isDuration, issueKey, onBehalfOfUser, period, remainingEstimateType, startTime}}`. Implemented in `internal/timetracker` (`SavePath`, `BuildPayload`, `Client.Save`).
 - Also present in per-issue HTML: `jttp-issue-section` Timetracker panel and `timetrackingmodule` time-tracking panel.
-
-Treat as out of scope; do not call these for our features.
 
 ---
 
